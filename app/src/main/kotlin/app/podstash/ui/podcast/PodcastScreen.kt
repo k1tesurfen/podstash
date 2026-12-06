@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpOffset
@@ -211,7 +212,12 @@ private fun Hero(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(420.dp)
+                // .hero::before is absolutely positioned (inset -40px top, 420px tall): it must not take layout space
+                .layout { measurable, constraints ->
+                    val h = 420.dp.roundToPx()
+                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                    layout(placeable.width, 0) { placeable.place(0, -40.dp.roundToPx()) }
+                }
                 .blur(10.dp)
                 .drawBehind {
                     drawRect(
