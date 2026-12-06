@@ -570,13 +570,14 @@ fun PodcastSettingsScreen(
     podcastId: String,
     onBack: () -> Unit,
     onUnfollowed: () -> Unit,
+    onOpenEffects: () -> Unit,
     vm: PodcastSettingsViewModel =
         hiltViewModel<PodcastSettingsViewModel, PodcastSettingsViewModel.Factory>(key = podcastId) { it.create(podcastId) },
 ) {
     val p by vm.podcast.collectAsStateWithLifecycle()
     val s by vm.settings.collectAsStateWithLifecycle()
     val podcast = p ?: return
-    PodcastSettingsContent(podcast, s, vm::update, vm::setCutoff, { done -> vm.unfollow(done) }, onBack, onUnfollowed)
+    PodcastSettingsContent(podcast, s, vm::update, vm::setCutoff, { done -> vm.unfollow(done) }, onBack, onUnfollowed, onOpenEffects)
 }
 
 @Composable
@@ -588,6 +589,7 @@ internal fun PodcastSettingsContent(
     unfollow: (onDone: () -> Unit) -> Unit,
     onBack: () -> Unit,
     onUnfollowed: () -> Unit,
+    onOpenEffects: () -> Unit = {},
 ) {
     val sheets = LocalSheetHost.current
     val toast = LocalToaster.current
@@ -635,6 +637,7 @@ internal fun PodcastSettingsContent(
                 "Speed ${Format.speedShort(
                     e.speed,
                 )}, trim silence $trim, volume boost ${if (e.volumeBoost) "on" else "off"}${if (o.hasCustomEffects) "" else " (defaults)"}",
+                onClick = onOpenEffects,
             )
             OverrideStepper("Skip back", o.skipBackSec, s.playback.skipBackSec) { v ->
                 update { it.copy(overrides = it.overrides.copy(skipBackSec = v)) }

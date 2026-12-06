@@ -66,6 +66,7 @@ import app.podstash.ui.nav.DiscoverDest
 import app.podstash.ui.nav.DownloadsDest
 import app.podstash.ui.nav.LibraryDest
 import app.podstash.ui.nav.PodcastDest
+import app.podstash.ui.nav.PodcastEffectsDest
 import app.podstash.ui.nav.PodcastSettingsDest
 import app.podstash.ui.nav.ProfileDest
 import app.podstash.ui.nav.SettingsDest
@@ -178,7 +179,13 @@ fun PodstashApp(vm: AppViewModel = hiltViewModel()) {
                                     podcastId = key.podcastId,
                                     onBack = { backStack.removeAt(backStack.lastIndex) },
                                     onUnfollowed = { selectTab(Tab.LIBRARY) },
+                                    onOpenEffects = { navigate(PodcastEffectsDest(key.podcastId)) },
                                 )
+                            }
+                            entry<PodcastEffectsDest> { key ->
+                                app.podstash.ui.settings.PodcastEffectsScreen(key.podcastId, onBack = {
+                                    backStack.removeAt(backStack.lastIndex)
+                                })
                             }
                             entry<StatsDest> { StatsScreen(onBack = { backStack.removeAt(backStack.lastIndex) }) }
                             entry<DownloadsDest> {

@@ -11,6 +11,7 @@ import app.podstash.core.model.AutoQueueMode
 import app.podstash.core.model.GlobalSettings
 import app.podstash.core.model.LibraryItem
 import app.podstash.core.model.Podcast
+import app.podstash.core.model.SettingsPrecedence
 import app.podstash.core.playback.PlaybackEngine
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -120,6 +121,13 @@ class PodcastSettingsViewModel
                 SharingStarted.WhileSubscribed(5_000),
                 GlobalSettings(),
             )
+
+        /** "Custom for this podcast": copies the global effects in, or drops the podcast's own effects. */
+        fun setCustomEffects(on: Boolean) =
+            viewModelScope.launch {
+                val defaults = settings.value.playback
+                podcasts.update(podcastId) { it.copy(overrides = SettingsPrecedence.withEffectsScope(it.overrides, defaults, on)) }
+            }
 
         fun update(transform: (Podcast) -> Podcast) = viewModelScope.launch { podcasts.update(podcastId, transform) }
 

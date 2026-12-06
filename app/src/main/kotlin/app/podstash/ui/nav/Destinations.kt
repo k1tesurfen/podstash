@@ -39,6 +39,12 @@ sealed interface Destination : NavKey {
     override val tab = Tab.LIBRARY
 }
 
+@Serializable data class PodcastEffectsDest(
+    val podcastId: String,
+) : Destination {
+    override val tab = Tab.LIBRARY
+}
+
 @Serializable data object StatsDest : Destination {
     override val tab = Tab.PROFILE
 }

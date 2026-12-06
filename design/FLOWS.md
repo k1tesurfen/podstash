@@ -53,7 +53,12 @@ Unfollow, Delete all downloads and Clear Up Next open a small sheet with the con
 9. **Lock screen skip-forward icon:** Media3 only ships numbered icons for 5/10/15/30 s; 45 s shows a plain skip-forward arrow.
 10. **Speed** shows the phone's decimal separator ("1,1x" on a German phone, as in the prototype).
 
-## 7. Small behaviour details
+## 7. Podcast settings → Playback effects
+Added after testing on the phone (architect's request, modelled on Pocket Casts): *Custom for this podcast* toggle,
+Speed stepper, Trim silence toggle + Mild / Medium / Mad Max, Volume boost. Turning the toggle on copies the current
+global effects; turning it off drops the podcast's own effects. Same data as the player sheet's *This podcast* switch.
+
+## 8. Small behaviour details
 - **Rewind on resume:** none after < 10 s, 3 s after < 1 min, 10 s after < 10 min, 20 s after < 1 h, 30 s after longer (also after phone calls).
 - **Sleep timer:** the last 5 s fade out. Auto restart if you resume within 5 min. Shaking restarts a running or just-expired timer.
 - **Playing another episode** while one is playing puts the interrupted one at the top of Up Next.

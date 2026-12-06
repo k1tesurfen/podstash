@@ -167,6 +167,16 @@ abstract class ScreenScreenshotTest(
             PodcastSettingsContent(f.podcasts[0], settings, {}, {}, {}, {}, {})
         }
 
+    @Test fun podcastEffects() =
+        snap("screen_podcast_effects") {
+            app.podstash.ui.settings.PodcastEffectsContent(f.podcasts[2], settings, {}, {}, {})
+        }
+
+    @Test fun podcastEffectsDefaults() =
+        snap("screen_podcast_effects_defaults") {
+            app.podstash.ui.settings.PodcastEffectsContent(f.podcasts[0], settings, {}, {}, {})
+        }
+
     // ---- player
 
     @Composable
