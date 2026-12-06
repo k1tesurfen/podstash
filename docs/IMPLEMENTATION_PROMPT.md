@@ -96,7 +96,7 @@ report briefly to the architect: what works, a device screenshot where relevant,
   Never commit secrets.
 
 ## Working rules
-- Small, focused commits with clear messages. Use one branch per milestone, starting from the latest design commit.
+- Small, focused commits with clear messages. Work directly on `main` (solo project, no branches).
   Don't push, open PRs or merge to `main` without the architect's OK.
 - Never claim something works unless you verified it: tests passing, or observed on the device with logcat, a screenshot,
   or `dumpsys media_session`. If something fails or you skipped a step, say so plainly.
