@@ -163,11 +163,11 @@ class PlaybackEngine
                 }
                 if (settings.warnStreamingOnMobile && isMetered() && !confirmMetered) return PlayResult.NeedsMeteredConfirmation
             }
-            // the interrupted episode goes back to the top of Up Next
+            // an interrupted episode goes back to the top of Up Next; an interrupted book waits at its position
             state.value.item?.episode?.let { current ->
                 saveProgress()
                 closeSession()
-                if (!current.isPlayed) queue.addToTop(listOf(current.id))
+                if (PlaybackRules.requeueWhenInterrupted(current)) queue.addToTop(listOf(current.id))
             }
             queue.remove(listOf(episodeId))
             load(item, local, playWhenReady = true)
@@ -300,7 +300,7 @@ class PlaybackEngine
             val p = ensurePlayer()
             val ep = item.episode
             val podcast = podcasts.get(ep.podcastId)
-            val effective = SettingsPrecedence.resolve(settings.playback, podcast)
+            val effective = SettingsPrecedence.resolve(settings.defaultsFor(podcast), podcast)
             val start = Lifecycle.startPositionMs(ep, effective.introSkipMs)
             pendingIntroSkipMs = if (ep.positionMs == 0L && start > 0) start else 0
             val metadata =
@@ -324,6 +324,7 @@ class PlaybackEngine
                     ep.durationMs,
                     effective.outroSkipMs,
                     episodes.skipSegments(ep.id),
+                    audiobook = ep.isChapter,
                 ),
                 start,
                 chain.trim.skippedMs,
@@ -365,7 +366,7 @@ class PlaybackEngine
                 _state.update { it.copy(effective = SettingsPrecedence.resolve(settings.playback, null)) }
                 return
             }
-            val effective = SettingsPrecedence.resolve(settings.playback, s.podcast)
+            val effective = SettingsPrecedence.resolve(settings.defaultsFor(s.podcast), s.podcast)
             if (effective != s.effective) {
                 _state.update { it.copy(effective = effective) }
                 applyEffects()
@@ -468,15 +469,27 @@ class PlaybackEngine
                 val now = clock.millis()
                 val expired = SleepTimer.onEpisodeFinished(sleepTimer, now)
                 if (expired != null) sleepTimer = expired
-                var nextId = queue.pollNext()
-                var autoplay = false
-                if (nextId == null && settings.autoplay) {
-                    nextId = PlaybackRules.autoplayNext(current.episode, episodes.forPodcast(current.episode.podcastId))?.id
-                    autoplay = nextId != null
-                }
-                episodes.markPlayed(listOf(current.episode.id))
-                val next = nextId?.let { episodes.observeItem(it).first() }
-                _events.tryEmit(PlaybackEvent.Finished(current.episode.title, next?.episode?.title, autoplay))
+                val ep = current.episode
+                val siblings = if (ep.isChapter || settings.autoplay) episodes.forPodcast(ep.podcastId) else emptyList()
+                val decision =
+                    PlaybackRules.afterFinish(
+                        finished = ep,
+                        bookChapters = if (ep.isChapter) siblings else emptyList(),
+                        queueHead = queue.ids().firstOrNull(),
+                        autoplay = settings.autoplay,
+                        podcastEpisodes = siblings,
+                    )
+                if (decision is PlaybackRules.Next.Queue) queue.remove(listOf(decision.episodeId))
+                episodes.markPlayed(listOf(ep.id))
+                val next = decision.episodeId?.let { episodes.observeItem(it).first() }
+                _events.tryEmit(
+                    PlaybackEvent.Finished(
+                        ep.title,
+                        next?.episode?.title,
+                        autoplay = decision is PlaybackRules.Next.Autoplay,
+                        nextChapter = decision is PlaybackRules.Next.Chapter,
+                    ),
+                )
                 if (next == null) {
                     stop()
                 } else {

@@ -23,6 +23,8 @@ class PlaybackTracker(
         val durationMs: Long,
         val outroSkipMs: Long,
         val segments: List<SkipSegment> = emptyList(),
+        /** An audiobook chapter: its sessions count separately in the stats split. */
+        val audiobook: Boolean = false,
     )
 
     data class TickResult(
@@ -62,7 +64,7 @@ class PlaybackTracker(
     /** Playback (re)started: opens a listening session. */
     fun onPlay(now: Instant) {
         val m = meta ?: return
-        if (session == null) session = SessionAccumulator(m.episodeId, m.podcastId, m.podcastTitle, m.episodeTitle, now)
+        if (session == null) session = SessionAccumulator(m.episodeId, m.podcastId, m.podcastTitle, m.episodeTitle, now, m.audiobook)
     }
 
     /** Playback stopped/paused/switched: closes the session; returns it if anything was listened to. */

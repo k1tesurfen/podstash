@@ -21,6 +21,9 @@ data class NowPlaying(
     val error: String? = null,
 ) {
     val episodeId: String? get() = item?.episode?.id
+
+    /** An audiobook chapter is playing ("End of chapter", "This book"). */
+    val isAudiobook: Boolean get() = item?.episode?.isChapter == true
 }
 
 sealed interface PlayResult {
@@ -43,6 +46,8 @@ sealed interface PlaybackEvent {
         val title: String,
         val next: String?,
         val autoplay: Boolean,
+        /** A book continued with its next chapter. */
+        val nextChapter: Boolean = false,
     ) : PlaybackEvent
 
     data class IntroSkipped(

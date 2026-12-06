@@ -121,4 +121,15 @@ class PlaybackTrackerTest {
         tr.onTick(2_000, true, 1f, 100, 2_000)
         assertThat(tr.closeSession(t0)!!.savedBySilenceMs).isAtMost(1_000)
     }
+
+    @Test fun `audiobook chapters log audiobook sessions`() {
+        val tr =
+            PlaybackTracker(10_000).apply {
+                startEpisode(PlaybackTracker.Meta("c1", "b1", "Book", "Kapitel 01", dur, 0, audiobook = true), 0, 0)
+                onPlay(t0)
+            }
+        tr.onTick(500, playing = true, speed = 1f, silenceTotalMs = 0, nowMs = 500)
+        assertThat(tr.closeSession(t0.plusSeconds(1))!!.audiobook).isTrue()
+        assertThat(tracker().apply { onTick(500, true, 1f, 0, 500) }.closeSession(t0)!!.audiobook).isFalse()
+    }
 }
