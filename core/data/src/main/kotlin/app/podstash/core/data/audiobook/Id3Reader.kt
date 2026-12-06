@@ -19,10 +19,15 @@ data class AudioTags(
     /** Embedded cover (front cover preferred). Only read when asked for. */
     val picture: ByteArray? = null,
 ) {
-    override fun equals(other: Any?): Boolean =
-        other is AudioTags && copy(picture = null) == other.copy(picture = null) && picture.contentEquals(other.picture)
+    private fun fields(): List<Any?> = listOf(title, album, artist, albumArtist, composer, track, disc, comment, year)
 
-    override fun hashCode(): Int = copy(picture = null).toString().hashCode()
+    /** No tag found at all. */
+    val isEmpty: Boolean get() = fields().all { it == null } && picture == null
+
+    // ByteArray compares by identity in a data class: compare the picture by content
+    override fun equals(other: Any?): Boolean = other is AudioTags && fields() == other.fields() && picture.contentEquals(other.picture)
+
+    override fun hashCode(): Int = 31 * fields().hashCode() + picture.contentHashCode()
 
     companion object {
         /** "01/13" → 1. */

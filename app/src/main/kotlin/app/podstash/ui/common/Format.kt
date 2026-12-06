@@ -23,9 +23,9 @@ object Format {
         return if (s >= 3600) "${s / 3600}h ${((s % 3600) / 60.0).roundToLong()}m" else "${(s / 60.0).roundToLong()}m"
     }
 
-    /** Book progress: "2 h 40 m", "40 m". */
+    /** Book progress: "2 h 40 m", "40 m". Rounds up, so the last seconds read "1 m", not "0 m". */
     fun hoursMinutes(ms: Long): String {
-        val totalMin = ((ms.coerceAtLeast(0)) / 60_000.0).roundToLong()
+        val totalMin = kotlin.math.ceil(ms.coerceAtLeast(0) / 60_000.0).toLong()
         val h = totalMin / 60
         val m = totalMin % 60
         return if (h > 0) "$h h $m m" else "$m m"

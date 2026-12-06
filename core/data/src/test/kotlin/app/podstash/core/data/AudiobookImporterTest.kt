@@ -309,4 +309,13 @@ class AudiobookImporterTest : DbTestBase() {
                 assertThat(day.audiobookListenedMs).isEqualTo(900_000)
             }
         }
+
+    @Test fun `the real Android probe reads MP3 tags`() =
+        runTest {
+            val real = AudiobookImporter(db, books, app.podstash.core.data.audiobook.AndroidAudioProbe(), clock)
+            assertThat(real.import(FileSourceFolder(twig())).added).containsExactly("Twig im Dunkelwald")
+            val book = db.podcastDao().audiobooks().single()
+            assertThat(book.narrator).isEqualTo("Volker Niederfahrenhorst")
+            assertThat(db.episodeDao().forPodcast(book.id)).hasSize(3)
+        }
 }

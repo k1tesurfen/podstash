@@ -29,6 +29,7 @@ class AudiobookImportRunner
     @Inject
     constructor(
         private val importer: AudiobookImporter,
+        private val artHues: app.podstash.ArtHueResolver,
     ) {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -39,6 +40,7 @@ class AudiobookImportRunner
         private val _results = MutableSharedFlow<String>(extraBufferCapacity = 4)
         val results: SharedFlow<String> = _results
 
+        @Suppress("TooGenericExceptionCaught") // a broken file must end in a toast, never in a crash
         fun start(
             resolver: ContentResolver,
             treeUri: Uri,
@@ -52,8 +54,14 @@ class AudiobookImportRunner
                 try {
                     val summary = importer.import(DocumentSourceFolder.root(resolver, treeUri)) { _progress.value = progressText(it) }
                     _results.tryEmit(resultText(summary))
+                    // tints the book page and player from the new cover
+                    if (summary.added.isNotEmpty()) artHues.resolveMissing()
                 } catch (e: SecurityException) {
                     _results.tryEmit("Couldn't read the folder: ${e.message}")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _results.tryEmit("Couldn't add audiobook: ${e.message ?: e.javaClass.simpleName}")
                 } finally {
                     runCatching { resolver.releasePersistableUriPermission(treeUri, flags) }
                     _progress.value = null

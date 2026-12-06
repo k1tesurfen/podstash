@@ -1,5 +1,6 @@
 package app.podstash.core.data
 
+import app.podstash.core.data.audiobook.AudioTags
 import app.podstash.core.data.audiobook.Id3Reader
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assume.assumeTrue
@@ -93,5 +94,13 @@ class Id3ReaderTest {
         assertThat(t.comment).isNotEmpty()
         assertThat(t.year).isNotNull()
         assertThat(t.picture).isNotNull()
+    }
+
+    @Test fun `tags compare by value, pictures by content`() {
+        assertThat(AudioTags()).isEqualTo(AudioTags())
+        assertThat(AudioTags().isEmpty).isTrue()
+        assertThat(AudioTags(album = "A", picture = byteArrayOf(1))).isEqualTo(AudioTags(album = "A", picture = byteArrayOf(1)))
+        assertThat(AudioTags(album = "A")).isNotEqualTo(AudioTags(album = "B"))
+        assertThat(AudioTags(picture = byteArrayOf(1)).isEmpty).isFalse()
     }
 }

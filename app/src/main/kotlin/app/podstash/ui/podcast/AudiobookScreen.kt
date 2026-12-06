@@ -84,7 +84,8 @@ fun AudiobookContent(
                 SectionTitle("Chapters", Modifier.padding(top = 8.dp), trailing = state.book?.let { "${it.chapterCount}" })
             }
             items(state.chapters, key = { it.id }) { e ->
-                ChapterRow(e, playing = e.id == state.playingId, onClick = { onOpenChapter(e) }, onPlay = { onPlay(e.id) })
+                val current = e.id == state.playingId
+                ChapterRow(e, current, playing = current && state.playing, onClick = { onOpenChapter(e) }, onPlay = { onPlay(e.id) })
             }
         }
     }
@@ -221,6 +222,7 @@ private fun Description(
 @Composable
 private fun ChapterRow(
     e: Episode,
+    current: Boolean,
     playing: Boolean,
     onClick: () -> Unit,
     onPlay: () -> Unit,
@@ -235,12 +237,12 @@ private fun ChapterRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f).alpha(if (e.isPlayed && !playing) 0.45f else 1f)) {
+        Column(Modifier.weight(1f).alpha(if (e.isPlayed && !current) 0.45f else 1f)) {
             PsText("Chapter ${e.chapterNumber}", style = PodstashTheme.type.overline, color = c.textSecondary, uppercase = true)
             PsText(
                 e.title,
                 style = PodstashTheme.type.body,
-                color = if (playing) c.accent else c.text,
+                color = if (current) c.accent else c.text,
                 maxLines = 2,
                 modifier = Modifier.padding(vertical = 2.dp),
             )

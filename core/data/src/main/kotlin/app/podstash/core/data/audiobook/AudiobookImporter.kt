@@ -64,6 +64,8 @@ class AudiobookImporter(
         onProgress: (AudiobookImportProgress) -> Unit = {},
     ): AudiobookImportSummary =
         withContext(Dispatchers.IO) {
+            // leftovers of an import that was killed half-way
+            files.root.listFiles { f -> f.name.startsWith(STAGING_PREFIX) }?.forEach { it.deleteRecursively() }
             val books = bookFolders(root, depth = 0)
             var summary = AudiobookImportSummary()
             books.forEachIndexed { i, folder ->
@@ -126,7 +128,14 @@ class AudiobookImporter(
         if (files.root.apply { mkdirs() }.usableSpace in 1 until total + FREE_SPACE_MARGIN) throw IOException("Not enough storage")
 
         val copier =
-            Copier(File(files.root, ".adding-${UUID.randomUUID()}").apply { mkdirs() }, total, overrides.title ?: folder.name, progress)
+            Copier(
+                File(files.root, "$STAGING_PREFIX${UUID.randomUUID()}").apply {
+                    mkdirs()
+                },
+                total,
+                overrides.title ?: folder.name,
+                progress,
+            )
         try {
             // the first file tells who the book is: stop early (before copying everything) if it was added already
             copier.report()
@@ -299,6 +308,7 @@ class AudiobookImporter(
 
     companion object {
         private const val MAX_DEPTH = 3
+        private const val STAGING_PREFIX = ".adding-"
         private const val BUFFER = 64 * 1024
         private const val REPORT_EVERY_BYTES = 1024 * 1024L
         private const val FREE_SPACE_MARGIN = 50L * 1024 * 1024

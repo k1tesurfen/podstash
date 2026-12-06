@@ -132,7 +132,7 @@ class AndroidAudioProbe : AudioProbe {
     ): AudioTags {
         if (file.extension.equals("mp3", ignoreCase = true)) {
             val id3 = file.inputStream().buffered().use { Id3Reader.read(it, withPicture) }
-            if (id3 != AudioTags()) return id3
+            if (!id3.isEmpty) return id3
         }
         return retrieve(file) { r ->
             AudioTags(

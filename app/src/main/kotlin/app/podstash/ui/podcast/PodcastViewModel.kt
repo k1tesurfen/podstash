@@ -41,7 +41,9 @@ data class PodcastState(
     val chapters: List<Episode> = emptyList(),
     val book: BookProgress? = null,
     val continueChapter: Episode? = null,
+    /** The episode/chapter loaded in the player, and whether it is playing right now. */
     val playingId: String? = null,
+    val playing: Boolean = false,
 ) {
     val selecting: Boolean get() = selection.isNotEmpty()
 }
@@ -79,6 +81,7 @@ class PodcastViewModel
                     book = if (p?.isAudiobook == true) Audiobook.progress(eps) else null,
                     continueChapter = if (p?.isAudiobook == true) Audiobook.continueChapter(eps) else null,
                     playingId = playingId,
+                    playing = now.playing,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PodcastState())
 
