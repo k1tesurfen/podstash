@@ -138,7 +138,7 @@ fun SkipButton(
     modifier: Modifier = Modifier,
 ) {
     val size = 72.dp
-    val fontSize = if (seconds >= 100) 17.sp else 21.sp
+    val fontSize = if (seconds >= 100) 15.sp else 18.sp
     Box(
         modifier =
             modifier

@@ -9,13 +9,13 @@
     <group>
         <path
             android:pathData="M681.682,127.5L819.182,265L681.682,402.5"
-            android:strokeWidth="72"
+            android:strokeWidth="66"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
             android:pathData="M805,570C805,738.447 668.447,875 500,875L499.058,875C418.417,875 341.078,842.965 284.056,785.944C227.035,728.922 195,651.583 195,570.942L195,570.941C195,489.801 227.233,411.983 284.608,354.608C341.983,297.233 419.801,265 500.941,265L819.182,265"
-            android:strokeWidth="72"
+            android:strokeWidth="66"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round"
             android:strokeLineJoin="bevel" />
