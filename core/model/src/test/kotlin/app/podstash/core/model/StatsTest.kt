@@ -124,6 +124,23 @@ class StatsTest {
         assertThat(sum.totalSavedMs).isEqualTo(100 + 10 + 12 + 1)
     }
 
+    @Test fun `imported baselines add to every total but not to days listened`() {
+        val imported =
+            ImportedStats(
+                "Pocket Casts",
+                LocalDate.of(2026, 12, 6),
+                listenedMs = 10_000,
+                skippedMs = 1,
+                savedBySpeedMs = 2,
+                savedBySilenceMs = 3,
+                autoSkippedMs = 4,
+            )
+        val sum = StatsSummary.of(listOf(ListeningDay(LocalDate.of(2026, 12, 7), listenedMs = 500)), listOf(imported))
+        assertThat(sum.listenedMs).isEqualTo(10_500)
+        assertThat(sum.totalSavedMs).isEqualTo(10)
+        assertThat(sum.daysListened).isEqualTo(1)
+    }
+
     @Test fun `negative speed savings don't reduce the total saved`() {
         val sum = StatsSummary.of(listOf(ListeningDay(LocalDate.of(2026, 11, 1), savedBySpeedMs = -500, savedBySilenceMs = 100)))
         assertThat(sum.totalSavedMs).isEqualTo(100)

@@ -20,6 +20,8 @@ data class Podcast(
     val overrides: PlaybackOverrides = PlaybackOverrides(),
     val sortIndex: Int = 0,
     val lastRefreshedAt: Instant? = null,
+    /** Why the last refresh failed, or null. */
+    val lastRefreshError: String? = null,
     val subscribedAt: Instant = Instant.EPOCH,
     val updatedAt: Instant = Instant.EPOCH,
 )

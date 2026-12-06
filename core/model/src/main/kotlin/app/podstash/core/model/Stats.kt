@@ -147,17 +147,34 @@ data class StatsSummary(
     val totalSavedMs: Long get() = savedBySpeedMs.coerceAtLeast(0) + savedBySilenceMs + skippedMs + autoSkippedMs
 
     companion object {
-        fun of(days: List<ListeningDay>) =
-            StatsSummary(
-                listenedMs = days.sumOf { it.listenedMs },
-                savedBySpeedMs = days.sumOf { it.savedBySpeedMs },
-                savedBySilenceMs = days.sumOf { it.savedBySilenceMs },
-                skippedMs = days.sumOf { it.skippedMs },
-                autoSkippedMs = days.sumOf { it.autoSkippedMs },
-                daysListened = days.count { it.listenedMs > 0 },
-            )
+        /** Totals of the logged days plus any imported baselines (e.g. lifetime stats from Pocket Casts). */
+        fun of(
+            days: List<ListeningDay>,
+            imported: List<ImportedStats> = emptyList(),
+        ) = StatsSummary(
+            listenedMs = days.sumOf { it.listenedMs } + imported.sumOf { it.listenedMs },
+            savedBySpeedMs = days.sumOf { it.savedBySpeedMs } + imported.sumOf { it.savedBySpeedMs },
+            savedBySilenceMs = days.sumOf { it.savedBySilenceMs } + imported.sumOf { it.savedBySilenceMs },
+            skippedMs = days.sumOf { it.skippedMs } + imported.sumOf { it.skippedMs },
+            autoSkippedMs = days.sumOf { it.autoSkippedMs } + imported.sumOf { it.autoSkippedMs },
+            daysListened = days.count { it.listenedMs > 0 },
+        )
     }
 }
+
+/**
+ * Lifetime totals brought over from another app (only totals: Pocket Casts has no per-day export).
+ * Added to every total, never to the heatmap. One baseline per [source]; importing again replaces it.
+ */
+data class ImportedStats(
+    val source: String,
+    val asOf: LocalDate,
+    val listenedMs: Long,
+    val skippedMs: Long = 0,
+    val savedBySpeedMs: Long = 0,
+    val savedBySilenceMs: Long = 0,
+    val autoSkippedMs: Long = 0,
+)
 
 /** Heatmap level 0–4 for a day, relative to the busiest day shown. */
 fun heatLevel(

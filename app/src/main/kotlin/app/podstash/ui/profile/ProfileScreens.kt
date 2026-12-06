@@ -61,6 +61,8 @@ data class StatsState(
     val summary: StatsSummary = StatsSummary.of(emptyList()),
     val days: Map<LocalDate, ListeningDay> = emptyMap(),
     val podcastCount: Int = 0,
+    /** Lifetime totals imported from other apps (already included in [summary]). */
+    val imported: List<app.podstash.core.model.ImportedStats> = emptyList(),
 )
 
 @HiltViewModel
@@ -71,8 +73,8 @@ class StatsViewModel
         podcasts: PodcastRepository,
     ) : ViewModel() {
         val state =
-            combine(stats.observeDays(), podcasts.observeLibrary().map { it.size }) { days, count ->
-                StatsState(StatsSummary.of(days), days.associateBy { it.date }, count)
+            combine(stats.observeDays(), stats.observeImported(), podcasts.observeLibrary().map { it.size }) { days, imported, count ->
+                StatsState(StatsSummary.of(days, imported), days.associateBy { it.date }, count, imported)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
     }
 
@@ -207,6 +209,15 @@ fun StatsContent(
                         style = PodstashTheme.type.title.copy(fontWeight = FontWeight.Bold),
                         color = c.accent,
                     )
+                }
+            }
+            if (state.imported.isNotEmpty()) {
+                item {
+                    val text =
+                        state.imported.joinToString(" ") { i ->
+                            "Includes ${Format.longDuration(i.listenedMs)} listened in ${i.source} up to ${i.asOf}."
+                        }
+                    app.podstash.core.designsystem.component.Footnote("$text The activity heatmap starts with podstash.")
                 }
             }
         }

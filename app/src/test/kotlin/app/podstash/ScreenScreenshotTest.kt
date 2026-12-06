@@ -135,6 +135,21 @@ abstract class ScreenScreenshotTest(
             LibraryContent(LibraryState(f.library, loaded = true, layout = LibraryLayout.LARGE), false, {}, {}, {}, {}, {})
         }
 
+    @Test fun libraryRefreshErrors() =
+        snap("screen_library_refresh_errors", Tab.LIBRARY) {
+            val items =
+                f.library.mapIndexed { i, item ->
+                    if (i <
+                        2
+                    ) {
+                        item.copy(podcast = item.podcast.copy(lastRefreshError = "HTTP 404"))
+                    } else {
+                        item
+                    }
+                }
+            LibraryContent(LibraryState(items, loaded = true), false, {}, {}, {}, {}, {})
+        }
+
     @Test fun libraryEmpty() =
         snap("screen_library_empty", Tab.LIBRARY) {
             LibraryContent(LibraryState(emptyList(), loaded = true), false, {}, {}, {}, {}, {})
@@ -248,6 +263,30 @@ abstract class ScreenScreenshotTest(
     @Test fun profile() = snap("screen_profile", Tab.PROFILE) { ProfileContent(f.stats, {}, {}, {}) }
 
     @Test fun stats() = snap("screen_stats", Tab.PROFILE) { StatsContent(f.stats, {}, f.today) }
+
+    @Test fun statsWithImport() =
+        snap("screen_stats_imported", Tab.PROFILE) {
+            val imported =
+                app.podstash.core.model.ImportedStats(
+                    "Pocket Casts",
+                    f.today,
+                    listenedMs = (290L * 24 + 5) * 3_600_000,
+                    skippedMs = (7L * 24 + 2) * 3_600_000,
+                    savedBySpeedMs = (41L * 24 + 4) * 3_600_000,
+                    savedBySilenceMs = (7L * 24 + 17) * 3_600_000,
+                    autoSkippedMs = 26L * 3_600_000,
+                )
+            val days = f.stats.days.values.toList()
+            StatsContent(
+                f.stats.copy(
+                    summary = app.podstash.core.model.StatsSummary.of(days, listOf(imported)),
+                    imported = listOf(imported),
+                ),
+                {
+                },
+                f.today,
+            )
+        }
 
     @Test fun downloads() = snap("screen_downloads", Tab.PROFILE) { DownloadsContent(f.queue, {}, {}) }
 

@@ -45,6 +45,8 @@ data class PodcastEntity(
     val skipForwardSec: Int? = null,
     val autoDownload: Boolean? = null,
     val sortIndex: Int = 0,
+    /** Why the last refresh failed, or null when it worked (schema v2). */
+    val lastRefreshError: String? = null,
     val subscribedAt: Long,
     val updatedAt: Long,
 )
@@ -171,4 +173,17 @@ data class PodcastWithCounts(
     @androidx.room.Embedded val podcast: PodcastEntity,
     @ColumnInfo(name = "unplayedCount") val unplayedCount: Int,
     @ColumnInfo(name = "latestEpisodeAt") val latestEpisodeAt: Long?,
+)
+
+/** Lifetime totals imported from another app (schema v2). One row per source; importing again replaces it. */
+@Entity(tableName = "imported_stats")
+data class ImportedStatsEntity(
+    @PrimaryKey val source: String,
+    val asOf: String,
+    val listenedMs: Long,
+    val skippedMs: Long,
+    val savedBySpeedMs: Long,
+    val savedBySilenceMs: Long,
+    val autoSkippedMs: Long,
+    val updatedAt: Long,
 )

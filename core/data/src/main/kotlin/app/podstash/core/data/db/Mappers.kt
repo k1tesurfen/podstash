@@ -3,6 +3,7 @@ package app.podstash.core.data.db
 import app.podstash.core.model.Episode
 import app.podstash.core.model.EpisodeItem
 import app.podstash.core.model.ImportCutoff
+import app.podstash.core.model.ImportedStats
 import app.podstash.core.model.LibraryItem
 import app.podstash.core.model.ListeningDay
 import app.podstash.core.model.ListeningSession
@@ -32,6 +33,7 @@ fun PodcastEntity.toModel() =
         overrides = PlaybackOverrides(speed, trimSilence, volumeBoost, skipBackSec, skipForwardSec, autoDownload),
         sortIndex = sortIndex,
         lastRefreshedAt = lastRefreshedAt?.toInstant(),
+        lastRefreshError = lastRefreshError,
         subscribedAt = subscribedAt.toInstant(),
         updatedAt = updatedAt.toInstant(),
     )
@@ -167,3 +169,9 @@ fun ListeningDay.toEntity(now: Long) =
         sessionCount,
         now,
     )
+
+fun ImportedStatsEntity.toModel() =
+    ImportedStats(source, LocalDate.parse(asOf), listenedMs, skippedMs, savedBySpeedMs, savedBySilenceMs, autoSkippedMs)
+
+fun ImportedStats.toEntity(now: Long) =
+    ImportedStatsEntity(source, asOf.toString(), listenedMs, skippedMs, savedBySpeedMs, savedBySilenceMs, autoSkippedMs, now)

@@ -80,11 +80,13 @@ class FeedClient
             }
 
         /** Downloads an OPML file from the web (Settings → OPML → From URL). */
-        suspend fun fetchOpml(url: String): List<OpmlEntry> =
+        suspend fun fetchOpml(url: String): List<OpmlEntry> = fetchOpmlDocument(url).entries
+
+        suspend fun fetchOpmlDocument(url: String): OpmlDocument =
             withContext(Dispatchers.IO) {
                 http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                    r.body.byteStream().use { Opml.parse(it) }
+                    r.body.byteStream().use { Opml.parseDocument(it) }
                 }
             }
     }

@@ -26,7 +26,7 @@ class MigrationTest {
     @get:Rule
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), PodstashDatabase::class.java)
 
-    private val currentVersion = 1
+    private val currentVersion = 2
 
     @Test fun `exported schema exists for the current version`() {
         assertThat(File("schemas/${PodstashDatabase::class.java.name}/$currentVersion.json").exists()).isTrue()
@@ -38,6 +38,27 @@ class MigrationTest {
             helper.runMigrationsAndValidate(name, currentVersion, true, *PodstashDatabase.MIGRATIONS).close()
             ApplicationProvider.getApplicationContext<android.content.Context>().deleteDatabase(name)
         }
+    }
+
+    @Test fun `v1 data survives the migration to v2`() {
+        helper.createDatabase(name, 1).apply {
+            execSQL(
+                "INSERT INTO podcast (id, feedUrl, title, author, description, autoQueueMode, introSkipMs, outroSkipMs, sortIndex, " +
+                    "subscribedAt, updatedAt) VALUES ('p1', 'https://e.com/f', 'Show', '', '', 'BOTTOM', 0, 0, 0, 1, 1)",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 2, true, *PodstashDatabase.MIGRATIONS)
+        db.query("SELECT title, lastRefreshError FROM podcast").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getString(0)).isEqualTo("Show")
+            assertThat(c.isNull(1)).isTrue()
+        }
+        db.query("SELECT COUNT(*) FROM imported_stats").use { c ->
+            c.moveToFirst()
+            assertThat(c.getInt(0)).isEqualTo(0)
+        }
+        db.close()
     }
 
     @Test fun `database opens with the registered migrations`() {

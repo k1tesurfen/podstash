@@ -1,5 +1,6 @@
 package app.podstash.ui.library
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,6 +100,9 @@ fun LibraryContent(
                     IconButton(PsIcon.More, "Sort and layout", onOpenMenu)
                 }
             }
+            if (state.failing.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "refresh-errors") { RefreshErrors(state.failing) }
+            }
             if (state.loaded && items.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                     Column(Modifier.padding(top = 96.dp)) {
@@ -192,4 +196,34 @@ fun LibraryMenu(vm: LibraryViewModel) {
             app.podstash.core.designsystem.component.Toggle(state.badges, { v -> vm.update { it.copy(showUnplayedBadges = v) } })
         }
     }
+}
+
+/** Quiet hint about feeds that couldn't be refreshed; tap for the list (design/FLOWS.md §3). */
+@Composable
+private fun RefreshErrors(failing: List<LibraryItem>) {
+    val c = app.podstash.core.designsystem.theme.PodstashTheme.colors
+    val sheets = app.podstash.ui.common.LocalSheetHost.current
+    val n = failing.size
+    app.podstash.core.designsystem.component.PsText(
+        "Couldn't refresh $n ${if (n == 1) "podcast" else "podcasts"}",
+        style = app.podstash.core.designsystem.theme.PodstashTheme.type.label,
+        color = c.textSecondary,
+        modifier =
+            Modifier
+                .padding(bottom = 4.dp)
+                .clickable {
+                    sheets.show("Couldn't refresh") {
+                        failing.forEach { item ->
+                            app.podstash.core.designsystem.component.SettingsRow(
+                                item.podcast.title,
+                                description = item.podcast.lastRefreshError,
+                            )
+                        }
+                        app.podstash.core.designsystem.component.Footnote(
+                            "podstash tries again with the next refresh. Pull down on the library to retry now.",
+                            Modifier.padding(top = 12.dp),
+                        )
+                    }
+                },
+    )
 }

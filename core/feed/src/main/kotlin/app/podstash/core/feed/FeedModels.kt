@@ -43,3 +43,23 @@ class FeedParseException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)
+
+/**
+ * `<podstash:stats …/>` in the OPML head: lifetime totals as ISO-8601 durations, e.g.
+ * `<podstash:stats source="Pocket Casts" asOf="2026-12-06" listened="P290DT5H" skipping="P7DT2H" speed="P41DT4H"
+ * trimSilence="P7DT17H" autoSkipping="P1DT2H"/>`.
+ */
+data class OpmlStats(
+    val source: String,
+    val asOf: String?,
+    val listenedMs: Long,
+    val skippingMs: Long = 0,
+    val speedMs: Long = 0,
+    val trimSilenceMs: Long = 0,
+    val autoSkippingMs: Long = 0,
+)
+
+data class OpmlDocument(
+    val entries: List<OpmlEntry>,
+    val stats: OpmlStats? = null,
+)

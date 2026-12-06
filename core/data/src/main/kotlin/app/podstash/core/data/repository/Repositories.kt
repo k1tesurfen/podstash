@@ -9,6 +9,7 @@ import app.podstash.core.data.sync.DownloadScheduler
 import app.podstash.core.model.DownloadState
 import app.podstash.core.model.Episode
 import app.podstash.core.model.EpisodeItem
+import app.podstash.core.model.ImportedStats
 import app.podstash.core.model.LibraryItem
 import app.podstash.core.model.Lifecycle
 import app.podstash.core.model.ListeningDay
@@ -269,4 +270,9 @@ class StatsRepository
         fun observeDays(): Flow<List<ListeningDay>> = dao.observeDays().map { r -> r.map { it.toModel() } }
 
         fun observeSavedBySilenceMs(): Flow<Long> = dao.observeSavedBySilence()
+
+        fun observeImported(): Flow<List<ImportedStats>> = dao.observeImported().map { r -> r.map { it.toModel() } }
+
+        /** Stores (or replaces, per source) lifetime totals brought over from another app. */
+        suspend fun importBaseline(stats: ImportedStats) = dao.upsertImported(stats.toEntity(clock.millis()))
     }

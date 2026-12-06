@@ -2,6 +2,7 @@ package app.podstash.core.data.sync
 
 import androidx.room.withTransaction
 import app.podstash.core.data.db.EpisodeEntity
+import app.podstash.core.data.db.ImportedStatsEntity
 import app.podstash.core.data.db.PodcastEntity
 import app.podstash.core.data.db.PodstashDatabase
 import app.podstash.core.data.db.toModel
@@ -10,6 +11,7 @@ import app.podstash.core.feed.FeedClient
 import app.podstash.core.feed.FetchResult
 import app.podstash.core.feed.Opml
 import app.podstash.core.feed.OpmlEntry
+import app.podstash.core.feed.OpmlStats
 import app.podstash.core.feed.ParsedEpisode
 import app.podstash.core.feed.ParsedFeed
 import app.podstash.core.model.AutoQueue
@@ -24,6 +26,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.time.Clock
 import java.time.Duration
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -120,11 +123,12 @@ class FeedSync
             val fetched =
                 when (val r = client.fetch(podcast.feedUrl, podcast.etag, podcast.lastModified)) {
                     FetchResult.NotModified -> {
-                        db.podcastDao().upsert(podcast.copy(lastRefreshedAt = now))
+                        db.podcastDao().upsert(podcast.copy(lastRefreshedAt = now, lastRefreshError = null))
                         return RefreshResult(podcastId, notModified = true)
                     }
 
                     is FetchResult.Failed -> {
+                        db.podcastDao().upsert(podcast.copy(lastRefreshError = r.reason))
                         return RefreshResult(podcastId, error = r.reason)
                     }
 
@@ -224,12 +228,61 @@ class FeedSync
                 )
             }
 
-        suspend fun exportOpml(): String =
-            Opml.write(
+        /**
+         * OPML with everything needed to move to another install: each podcast marked with its newest played episode
+         * (falls back to the stored cutoff) and a `podstash:stats` block with the lifetime totals.
+         */
+        suspend fun exportOpml(): String {
+            val entries =
                 db.podcastDao().all().map { p ->
-                    OpmlEntry(p.title, p.feedUrl, p.websiteUrl, playedThrough = p.cutoffDate, playedThroughTitle = p.cutoffTitle)
-                },
-            )
+                    val newestPlayed =
+                        db.episodeDao().forPodcast(p.id).filter {
+                            it.playState == PlayState.PLAYED
+                        }.maxByOrNull { it.publishedAt }
+                    if (newestPlayed != null) {
+                        OpmlEntry(p.title, p.feedUrl, p.websiteUrl, playedThroughTitle = newestPlayed.title)
+                    } else {
+                        OpmlEntry(p.title, p.feedUrl, p.websiteUrl, playedThrough = p.cutoffDate, playedThroughTitle = p.cutoffTitle)
+                    }
+                }
+            val t = db.statsDao().sessionTotals()
+            val imported = db.statsDao().imported()
+            val stats =
+                OpmlStats(
+                    source = "podstash",
+                    asOf = LocalDate.now(clock).toString(),
+                    listenedMs = t.listenedMs + imported.sumOf { it.listenedMs },
+                    skippingMs = t.skippedMs + imported.sumOf { it.skippedMs },
+                    speedMs = t.savedBySpeedMs + imported.sumOf { it.savedBySpeedMs },
+                    trimSilenceMs = t.savedBySilenceMs + imported.sumOf { it.savedBySilenceMs },
+                    autoSkippingMs = t.autoSkippedMs + imported.sumOf { it.autoSkippedMs },
+                )
+            return Opml.write(entries, stats = stats.takeIf { it.listenedMs > 0 })
+        }
+
+        /**
+         * Lifetime totals from an OPML `podstash:stats` block. Stored per source, so importing the same file again
+         * replaces instead of doubling. A block exported by podstash itself replaces every earlier baseline: it
+         * already contains them.
+         */
+        suspend fun importStats(stats: OpmlStats) {
+            val date = stats.asOf?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() } ?: LocalDate.now(clock)
+            db.withTransaction {
+                if (stats.source == "podstash") db.statsDao().clearImported()
+                db.statsDao().upsertImported(
+                    ImportedStatsEntity(
+                        stats.source,
+                        date.toString(),
+                        stats.listenedMs,
+                        stats.skippingMs,
+                        stats.speedMs,
+                        stats.trimSilenceMs,
+                        stats.autoSkippingMs,
+                        clock.millis(),
+                    ),
+                )
+            }
+        }
 
         private fun PodcastEntity.withFeed(
             feed: ParsedFeed,
@@ -247,6 +300,7 @@ class FeedSync
             etag = etag,
             lastModified = lastModified,
             lastRefreshedAt = now,
+            lastRefreshError = null,
             updatedAt = now,
         )
 

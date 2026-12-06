@@ -266,3 +266,6 @@ Decisions made while implementing, with the reason. Versions live in `gradle/lib
 | 2026-12-06 | A listening session is closed on pause/finish/episode switch and every 10 min of playback; buffering after a seek doesn't split it | Stats survive a crash with at most 10 min lost; skips while paused are logged too |
 | 2026-12-06 | Cleartext (http) traffic allowed app-wide | Real feeds serve artwork and audio over http (BBC, Hardcore History). Blocking it broke covers on the phone |
 | 2026-12-06 | Import cutoff title matching ignores case, whitespace and typographic quotes/dashes | Feeds write ’ and – where people type ' and - (two of the architect's markings failed otherwise) |
+| 2026-12-06 | Schema v2 (Room auto-migration, tested): `podcast.lastRefreshError`, table `imported_stats` | Library hint for failed refreshes; lifetime stats imported from Pocket Casts |
+| 2026-12-06 | Imported stats are only totals (`<podstash:stats …/>` in the OPML head, ISO-8601 durations), one baseline per source, added to every total but never to the heatmap | Pocket Casts has no per-day export. Re-importing replaces instead of doubling |
+| 2026-12-06 | OPML export marks each podcast with its newest played episode and writes the lifetime totals | Moving to another install (debug → Play build) is export + import, nothing is lost but the heatmap history |

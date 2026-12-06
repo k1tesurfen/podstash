@@ -55,6 +55,28 @@ class OpmlTest {
         assertThat(Opml.parse(xml.byteInputStream())).isEqualTo(original)
     }
 
+    @Test fun `stats block parses and round-trips`() {
+        val xml = """<opml xmlns:podstash="https://podstash.app/ns/1.0" version="2.0"><head><title>x</title>
+            <podstash:stats source="Pocket Casts" asOf="2026-12-06" listened="P290DT5H" skipping="P7DT2H" speed="P41DT4H"
+              trimSilence="P7DT17H" autoSkipping="P1DT2H"/></head>
+            <body><outline xmlUrl="https://e.com/f" text="a"/></body></opml>"""
+        val doc = Opml.parseDocument(xml.byteInputStream())
+        val st = doc.stats!!
+        assertThat(st.source).isEqualTo("Pocket Casts")
+        assertThat(st.asOf).isEqualTo("2026-12-06")
+        assertThat(st.listenedMs).isEqualTo((290L * 24 + 5) * 3_600_000)
+        assertThat(st.speedMs).isEqualTo((41L * 24 + 4) * 3_600_000)
+        assertThat(st.autoSkippingMs).isEqualTo(26L * 3_600_000)
+        assertThat(doc.entries).hasSize(1)
+        val again = Opml.parseDocument(Opml.write(doc.entries, stats = st).byteInputStream())
+        assertThat(again.stats).isEqualTo(st)
+        assertThat(Opml.write(doc.entries, stats = st)).contains("listened=\"P290DT5H\"")
+    }
+
+    @Test fun `files without a stats block have none`() {
+        assertThat(Fixtures.bytes("opml/pocketcasts.opml").inputStream().use { Opml.parseDocument(it) }.stats).isNull()
+    }
+
     @Test fun `not opml`() {
         assertThrows(FeedParseException::class.java) { Opml.parse("<rss><channel/></rss>".byteInputStream()) }
     }

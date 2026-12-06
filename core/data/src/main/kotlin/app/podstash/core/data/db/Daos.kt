@@ -229,4 +229,34 @@ interface StatsDao {
 
     @Query("SELECT COALESCE(SUM(savedBySilenceMs), 0) FROM listening_session")
     fun observeSavedBySilence(): Flow<Long>
+
+    @Upsert
+    suspend fun upsertImported(stats: ImportedStatsEntity)
+
+    @Query("SELECT * FROM imported_stats ORDER BY asOf")
+    fun observeImported(): Flow<List<ImportedStatsEntity>>
+
+    @Query("SELECT * FROM imported_stats ORDER BY asOf")
+    suspend fun imported(): List<ImportedStatsEntity>
+
+    @Query("DELETE FROM imported_stats")
+    suspend fun clearImported()
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(listenedMs), 0) AS listenedMs, COALESCE(SUM(skippedMs), 0) AS skippedMs,
+          COALESCE(SUM(savedBySpeedMs), 0) AS savedBySpeedMs, COALESCE(SUM(savedBySilenceMs), 0) AS savedBySilenceMs,
+          COALESCE(SUM(autoSkippedMs), 0) AS autoSkippedMs
+        FROM listening_session
+        """,
+    )
+    suspend fun sessionTotals(): SessionTotals
 }
+
+data class SessionTotals(
+    val listenedMs: Long,
+    val skippedMs: Long,
+    val savedBySpeedMs: Long,
+    val savedBySilenceMs: Long,
+    val autoSkippedMs: Long,
+)

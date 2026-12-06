@@ -9,6 +9,9 @@ from the prototype that need the architect's yes/no; everything else follows the
 - **Back catalogue:** a new subscription's older episodes stay unplayed (badge shows up to 99) but are never auto-queued or auto-downloaded. With `podstash:playedThrough` (or *Podcast settings → Played through*), everything up to that date is played.
 - **Played through after import:** Podcast settings has a *Played through* row (date). Saving marks everything on or before that date as played (ARCHITECTURE §4.6). ❓ The prototype doesn't show this row.
 
+- **Stats from Pocket Casts:** a `<podstash:stats source="Pocket Casts" asOf="2026-12-06" listened="P290DT5H" …/>` block in the OPML head imports lifetime totals. Stats shows "Includes … listened in Pocket Casts up to …". The heatmap starts with podstash.
+- **Moving to another install:** Settings → OPML → Save file exports podcasts, the newest played episode per podcast and the lifetime totals; importing that file elsewhere restores them.
+
 ## 2. Empty states
 | Where | Shows |
 |---|---|
@@ -22,7 +25,7 @@ from the prototype that need the architect's yes/no; everything else follows the
 ## 3. Errors and offline
 - **Subscribe fails** (bad URL, server down, not a feed): toast "Couldn't add podcast: HTTP 404" (or the reason).
 - **Search fails:** "Search failed. Check your connection." in place of results.
-- **Refresh:** failures of single feeds are silent (servers are down sometimes); the worker retries later only if *every* feed failed (likely offline). ❓ Show a quiet "Couldn't refresh 2 podcasts" line in the library?
+- **Refresh:** the library shows a quiet "Couldn't refresh 2 podcasts" line under the title; tapping it lists the podcasts and reasons. It disappears with the next successful refresh. (Confirmed by the architect.)
 - **Offline playback:** downloaded episodes play normally. Not downloaded + streaming on → "Couldn't stream this episode" toast. Streaming off → the episode is queued for download, toast "Not downloaded yet · downloading".
 - **Mobile data:** with *Warn on mobile data* on, tapping play on a non-downloaded episode asks "Stream on mobile data?" (Cancel / Stream). Auto-advance never streams on mobile data with the warning on; the next episode loads paused and is queued for download.
 

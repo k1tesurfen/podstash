@@ -37,7 +37,8 @@ class OpmlViewModel
         ) = viewModelScope.launch {
             val entries =
                 try {
-                    withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { Opml.parse(it) } } ?: emptyList()
+                    withContext(Dispatchers.IO) { resolver.openInputStream(uri)?.use { Opml.parseDocument(it) } }
+                        ?: app.podstash.core.feed.OpmlDocument(emptyList())
                 } catch (e: FeedParseException) {
                     onResult(e.message ?: "Not an OPML file")
                     return@launch
@@ -54,7 +55,7 @@ class OpmlViewModel
         ) = viewModelScope.launch {
             val entries =
                 try {
-                    client.fetchOpml(url.trim())
+                    client.fetchOpmlDocument(url.trim())
                 } catch (e: FeedParseException) {
                     onResult(e.message ?: "Not an OPML file")
                     return@launch
@@ -69,9 +70,15 @@ class OpmlViewModel
         }
 
         private suspend fun import(
-            entries: List<OpmlEntry>,
+            doc: app.podstash.core.feed.OpmlDocument,
             onResult: (String) -> Unit,
         ) {
+            val entries = doc.entries
+            doc.stats?.let { sync.importStats(it) }
+            if (entries.isEmpty() && doc.stats != null) {
+                onResult("Stats imported")
+                return
+            }
             if (entries.isEmpty()) {
                 onResult("No podcasts found in this file")
                 return
@@ -84,6 +91,7 @@ class OpmlViewModel
                     append("Imported ${summary.subscribed}")
                     if (summary.alreadySubscribed > 0) append(" · ${summary.alreadySubscribed} already followed")
                     if (summary.failed.isNotEmpty()) append(" · ${summary.failed.size} failed")
+                    if (doc.stats != null) append(" · stats imported")
                 },
             )
         }

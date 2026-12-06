@@ -10,6 +10,7 @@ import app.podstash.core.data.sync.SubscribeResult
 import app.podstash.core.feed.FeedClient
 import app.podstash.core.feed.Opml
 import app.podstash.core.feed.OpmlEntry
+import app.podstash.core.feed.OpmlStats
 import app.podstash.core.model.AutoQueueMode
 import app.podstash.core.model.DownloadState
 import app.podstash.core.model.ImportCutoff
@@ -234,7 +235,8 @@ class FeedSyncTest : DbTestBase() {
             }
             val exported = Opml.parse(sync.exportOpml().byteInputStream())
             assertThat(exported.map { it.title }).containsExactly("Daily", "Daily")
-            assertThat(exported.mapNotNull { it.playedThrough ?: it.playedThroughTitle }).containsExactly("2026-12-01", "Episode -200h")
+            // export marks each podcast with its newest played episode
+            assertThat(exported.mapNotNull { it.playedThroughTitle }).containsExactly("Episode -200h", "Episode -200h")
         }
 
     @Test fun `downloader writes the file, resumes partial downloads and handles errors`() =
@@ -270,6 +272,42 @@ class FeedSyncTest : DbTestBase() {
             // not enough storage: retry later
             db.episodeDao().upsert(done.copy(downloadState = DownloadState.QUEUED, playState = PlayState.NEW))
             assertThat(downloader.download(e.id, Long.MAX_VALUE / 2) { _, _, _ -> }).isInstanceOf(DownloadOutcome.Retry::class.java)
+        }
+
+    @Test fun `refresh failures are remembered until the next success`() =
+        runTest {
+            val id = subscribeTo(feed(48))
+            server.enqueue(MockResponse.Builder().code(503).build())
+            sync.refresh(id)
+            assertThat(db.podcastDao().get(id)!!.lastRefreshError).isEqualTo("HTTP 503")
+            server.enqueue(MockResponse.Builder().code(304).build())
+            sync.refresh(id)
+            assertThat(db.podcastDao().get(id)!!.lastRefreshError).isNull()
+        }
+
+    @Test fun `stats import replaces per source and export carries totals and the newest played episode`() =
+        runTest {
+            val id = subscribeTo(feed(1, 48, 72))
+            val stats = OpmlStats("Pocket Casts", "2026-12-06", listenedMs = 1_000_000, skippingMs = 10_000, speedMs = 20_000)
+            sync.importStats(stats)
+            sync.importStats(stats)
+            assertThat(db.statsDao().imported()).hasSize(1)
+            db.statsDao().insertSession(
+                app.podstash.core.data.db.ListeningSessionEntity("s", "e", id, "Daily", "E", 0, 1, 5_000, 5_000, 0, 0, 0, 0, now),
+            )
+            val older = db.episodeDao().forPodcast(id).first { it.guid == "g48" }
+            db.episodeDao().setPlayState(older.id, PlayState.PLAYED, now)
+
+            val doc = Opml.parseDocument(sync.exportOpml().byteInputStream())
+            assertThat(doc.entries.single().playedThroughTitle).isEqualTo("Episode -48h")
+            val exported = doc.stats!!
+            assertThat(exported.source).isEqualTo("podstash")
+            assertThat(exported.listenedMs).isEqualTo(1_005_000)
+            assertThat(exported.skippingMs).isEqualTo(10_000)
+
+            // re-importing a podstash export replaces every earlier baseline instead of adding to it
+            sync.importStats(exported)
+            assertThat(db.statsDao().imported().map { it.source }).containsExactly("podstash")
         }
 
     @Test fun `file extensions`() {

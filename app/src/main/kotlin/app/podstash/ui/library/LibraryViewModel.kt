@@ -27,7 +27,10 @@ data class LibraryState(
     val sort: LibrarySort = LibrarySort.MANUAL,
     val layout: LibraryLayout = LibraryLayout.SMALL,
     val badges: Boolean = true,
-)
+) {
+    /** Podcasts whose last refresh failed (quiet hint in the library). */
+    val failing: List<LibraryItem> get() = items.filter { it.podcast.lastRefreshError != null }
+}
 
 @HiltViewModel
 class LibraryViewModel

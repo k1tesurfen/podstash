@@ -15,7 +15,11 @@ object Opml {
 
     /** All outlines with an `xmlUrl`, at any nesting depth (Pocket Casts nests them in a "feeds" folder). */
     @Throws(FeedParseException::class)
-    fun parse(input: InputStream): List<OpmlEntry> =
+    fun parse(input: InputStream): List<OpmlEntry> = parseDocument(input).entries
+
+    /** Outlines plus the optional `podstash:stats` block. */
+    @Throws(FeedParseException::class)
+    fun parseDocument(input: InputStream): OpmlDocument =
         try {
             val p =
                 Xml.newPullParser().apply {
@@ -25,17 +29,37 @@ object Opml {
                     setInput(input, null)
                 }
             val entries = mutableListOf<OpmlEntry>()
+            var stats: OpmlStats? = null
             var sawOpml = false
             while (p.next() != XmlPullParser.END_DOCUMENT) {
                 if (p.eventType != XmlPullParser.START_TAG) continue
                 if (p.name.equals("opml", ignoreCase = true)) sawOpml = true
                 if (p.name.equals("outline", ignoreCase = true)) outline(p)?.let(entries::add)
+                if (p.name == "stats" || p.name.endsWith(":stats")) stats = stats(p) ?: stats
             }
             if (!sawOpml) throw FeedParseException("Not an OPML file")
-            entries.distinctBy { it.feedUrl.trim() }
+            OpmlDocument(entries.distinctBy { it.feedUrl.trim() }, stats)
         } catch (e: XmlPullParserException) {
             throw FeedParseException("Malformed OPML: ${e.message}", e)
         }
+
+    private fun stats(p: XmlPullParser): OpmlStats? {
+        val attrs = (0 until p.attributeCount).associate { p.getAttributeName(it) to p.getAttributeValue(it) }
+
+        fun ms(name: String): Long =
+            attrs[name]?.let { v -> runCatching { java.time.Duration.parse(v.trim()).toMillis() }.getOrNull() } ?: 0
+        val listened = ms("listened")
+        if (listened <= 0) return null
+        return OpmlStats(
+            source = attrs["source"]?.trim()?.ifEmpty { null } ?: "Imported",
+            asOf = attrs["asOf"],
+            listenedMs = listened,
+            skippingMs = ms("skipping"),
+            speedMs = ms("speed"),
+            trimSilenceMs = ms("trimSilence"),
+            autoSkippingMs = ms("autoSkipping"),
+        )
+    }
 
     private fun outline(p: XmlPullParser): OpmlEntry? {
         val attrs = (0 until p.attributeCount).associate { p.getAttributeName(it) to p.getAttributeValue(it) }
@@ -56,6 +80,7 @@ object Opml {
     fun write(
         entries: List<OpmlEntry>,
         title: String = "podstash",
+        stats: OpmlStats? = null,
     ): String {
         val w = StringWriter()
         val s = Xml.newSerializer()
@@ -63,7 +88,19 @@ object Opml {
         s.startDocument("UTF-8", null)
         s.setPrefix("podstash", NAMESPACE)
         s.startTag(null, "opml").attribute(null, "version", "2.0")
-        s.startTag(null, "head").startTag(null, "title").text(title).endTag(null, "title").endTag(null, "head")
+        s.startTag(null, "head").startTag(null, "title").text(title).endTag(null, "title")
+        stats?.let { st ->
+            s.startTag(NAMESPACE, "stats")
+            s.attribute(null, "source", st.source)
+            st.asOf?.let { s.attribute(null, "asOf", it) }
+            s.attribute(null, "listened", iso(st.listenedMs))
+            s.attribute(null, "skipping", iso(st.skippingMs))
+            s.attribute(null, "speed", iso(st.speedMs))
+            s.attribute(null, "trimSilence", iso(st.trimSilenceMs))
+            s.attribute(null, "autoSkipping", iso(st.autoSkippingMs))
+            s.endTag(NAMESPACE, "stats")
+        }
+        s.endTag(null, "head")
         s.startTag(null, "body")
         entries.forEach { e ->
             s.startTag(null, "outline")
@@ -79,5 +116,14 @@ object Opml {
         s.endTag(null, "body").endTag(null, "opml")
         s.endDocument()
         return w.toString()
+    }
+
+    /** Whole seconds as ISO-8601 with days ("P290DT5H3M"), readable and editable by hand. */
+    private fun iso(ms: Long): String {
+        val d = java.time.Duration.ofSeconds(ms.coerceAtLeast(0) / 1000)
+        val days = d.toDays()
+        val rest = d.minusDays(days)
+        val time = rest.toString().removePrefix("PT").let { if (it == "0S") "" else "T$it" }
+        return if (days == 0L && time.isEmpty()) "PT0S" else "P${if (days > 0) "${days}D" else ""}$time"
     }
 }
