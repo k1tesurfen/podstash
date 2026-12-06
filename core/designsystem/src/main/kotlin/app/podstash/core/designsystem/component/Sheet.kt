@@ -58,7 +58,6 @@ fun BoxScope.Sheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = PodstashTheme.colors
-    val background = if (style == SheetStyle.Tinted) c.playerBackground(LocalArtHue.current) else c.surface
     val density = LocalDensity.current
     BackHandler(enabled = visible, onBack = onDismiss)
 
@@ -86,13 +85,12 @@ fun BoxScope.Sheet(
         val drag = remember { Animatable(0f) }
         val scope = rememberCoroutineScope()
         val dismissPx = with(density) { 120.dp.toPx() }
-        Column(
+        SheetPanel(
+            style = style,
+            title = title,
             modifier =
                 modifier
                     .offset { IntOffset(0, drag.value.roundToInt()) }
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
-                    .background(background)
                     .clickable(interactionSource = null, indication = null, onClick = {})
                     .draggable(
                         orientation = Orientation.Vertical,
@@ -105,20 +103,40 @@ fun BoxScope.Sheet(
                                 drag.animateTo(0f, tween(Motion.MEDIUM, easing = Motion.easeStandard))
                             }
                         },
-                    )
-                    .navigationBarsPadding()
-                    .padding(top = 12.dp, bottom = 24.dp),
-        ) {
-            SheetHandle(Modifier.align(Alignment.CenterHorizontally))
-            if (title != null) {
-                PsText(
-                    title,
-                    style = PodstashTheme.type.title,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                )
-            }
-            content()
+                    ),
+            content = content,
+        )
+    }
+}
+
+/** The sheet surface itself (rounded top, handle, optional title), without animation or dismiss handling. */
+@Composable
+fun SheetPanel(
+    modifier: Modifier = Modifier,
+    style: SheetStyle = SheetStyle.Plain,
+    title: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = PodstashTheme.colors
+    val background = if (style == SheetStyle.Tinted) c.playerBackground(LocalArtHue.current) else c.surface
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
+                .background(background)
+                .navigationBarsPadding()
+                .padding(top = 12.dp, bottom = 24.dp),
+    ) {
+        SheetHandle(Modifier.align(Alignment.CenterHorizontally))
+        if (title != null) {
+            PsText(
+                title,
+                style = PodstashTheme.type.title,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            )
         }
+        content()
     }
 }
 

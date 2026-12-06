@@ -49,7 +49,7 @@ import app.podstash.core.designsystem.component.SegmentRow
 import app.podstash.core.designsystem.component.SegmentedControl
 import app.podstash.core.designsystem.component.SettingsGroup
 import app.podstash.core.designsystem.component.SettingsRow
-import app.podstash.core.designsystem.component.Sheet
+import app.podstash.core.designsystem.component.SheetPanel
 import app.podstash.core.designsystem.component.SheetStyle
 import app.podstash.core.designsystem.component.SkipButton
 import app.podstash.core.designsystem.component.Stepper
@@ -390,7 +390,9 @@ private fun SheetSpecimen(style: SheetStyle) {
     androidx.compose.runtime.CompositionLocalProvider(LocalArtHue provides 188f) {
         Box(Modifier.fillMaxWidth().height(560.dp)) {
             Column(Modifier.padding(16.dp)) { PsText("Content behind the sheet", style = PodstashTheme.type.title) }
-            Sheet(visible = true, onDismiss = {}, style = style, title = "Playback Effects") {
+            // static panel + scrim: the enter animation itself is verified on the device
+            Box(Modifier.matchParentSize().background(PodstashTheme.colors.scrim))
+            SheetPanel(style = style, title = "Playback Effects", modifier = Modifier.align(Alignment.BottomCenter)) {
                 SegmentedControl(listOf("all" to "All podcasts", "this" to "This podcast"), "this", {
                 }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
                 FxRow(PsIcon.Gauge, sheetDivider(style)) {

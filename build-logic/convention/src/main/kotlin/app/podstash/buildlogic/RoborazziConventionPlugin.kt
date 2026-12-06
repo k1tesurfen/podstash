@@ -2,7 +2,9 @@ package app.podstash.buildlogic
 
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.dependencies
+import org.gradle.kotlin.dsl.withType
 
 /**
  * Roborazzi screenshot tests on Robolectric (ARCHITECTURE.md §7).
@@ -11,6 +13,10 @@ import org.gradle.kotlin.dsl.dependencies
 class RoborazziConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply(libs.pluginId("roborazzi"))
+        tasks.withType<Test>().configureEach {
+            // render through the real hardware pipeline (shadows, layers) instead of the software fallback
+            systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+        }
         dependencies {
             add("testImplementation", libs.lib("robolectric"))
             add("testImplementation", libs.lib("roborazzi"))
