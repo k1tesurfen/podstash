@@ -6,8 +6,8 @@ Everything runs from the command line. Android Studio is optional.
 
 ```sh
 brew install --cask android-commandlinetools android-platform-tools
-brew install openjdk@17
-export JAVA_HOME=/opt/homebrew/opt/openjdk@17          # Gradle needs a JDK 17+
+brew install openjdk@21
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21          # Gradle needs a JDK 21 (Robolectric needs it for SDK 36+)
 export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 echo "sdk.dir=$ANDROID_HOME" > local.properties        # gitignored
 sdkmanager --sdk_root=$ANDROID_HOME "platforms;android-37.2" "build-tools;37.0.0" "platform-tools" \

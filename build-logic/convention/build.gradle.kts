@@ -5,7 +5,7 @@ plugins {
 group = "app.podstash.buildlogic"
 
 kotlin {
-    jvmToolchain(libs.versions.jvmTarget.get().toInt())
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(libs.versions.jvmTarget.get())) }
 }
 
 dependencies {
@@ -50,4 +50,9 @@ gradlePlugin {
             implementationClass = "app.podstash.buildlogic.RoborazziConventionPlugin"
         }
     }
+}
+
+java {
+    sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+    targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
 }

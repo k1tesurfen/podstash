@@ -8,4 +8,5 @@ dependencies {
     api(project(":core:model"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.activity.compose)
 }
