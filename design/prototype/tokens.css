@@ -72,3 +72,69 @@
   --ease-standard: cubic-bezier(.2, 0, 0, 1);
   --ease-emphasized: cubic-bezier(.3, 0, 0, 1);
 }
+
+/*
+ * ---------------------------------------------------------------- themes & accents
+ * Settings → Appearance. Three themes × a curated accent list.
+ * Every accent has a dark-theme and a light-theme variant, each checked for WCAG AA (≥ 4.5:1):
+ *   dark variant: on all dark/black surfaces AND under dark on-accent text (#0b0c0d)
+ *   light variant: on all light surfaces AND under white on-accent text
+ * Applied with data-theme / data-accent on the app root (.phone in the prototype).
+ * Any element with data-theme gets that theme's tokens (used by the theme preview cards).
+ */
+.phone { --accent-d: #3cb6f0; --accent-l: #0b6fa4; } /* sky (default) */
+[data-accent="sky"]    { --accent-d: #3cb6f0; --accent-l: #0b6fa4; }
+[data-accent="teal"]   { --accent-d: #2fd1c4; --accent-l: #00796f; }
+[data-accent="green"]  { --accent-d: #78d64b; --accent-l: #2b7316; }
+[data-accent="amber"]  { --accent-d: #f5b82e; --accent-l: #8a5a00; }
+[data-accent="orange"] { --accent-d: #ff8a4c; --accent-l: #b3460d; }
+[data-accent="pink"]   { --accent-d: #f472c0; --accent-l: #b5286f; }
+[data-accent="violet"] { --accent-d: #a78bfa; --accent-l: #6d43d9; }
+
+.phone, [data-theme="dark"] {
+  --color-bg: #1b1c1f; --color-surface: #26282c; --color-surface-raised: #2f3136; --color-surface-pressed: #383a40;
+  --color-divider: #34363b; --color-scrim: rgba(0, 0, 0, .55);
+  --color-text: #f2f3f5; --color-text-secondary: #a4a8ae; --color-text-tertiary: #6f747b;
+  --color-accent: var(--accent-d); --color-text-on-accent: #0b0c0d;
+  --color-inverse: #ffffff; --color-on-inverse: #111214;
+  --color-control-border: #5c6670; --color-stepper-border: #7c8790; --color-stepper-icon: #c4cbd1;
+  --color-toggle-track: #3a4248; --color-toggle-knob: #aab3ba;
+  --color-heat-empty: #33363b; --color-roundbtn: rgba(30, 32, 36, .75);
+  --color-toast-bg: #eef0f2; --color-toast-text: #111214;
+  --color-danger: #ff5d5d;
+  --player-bg-l: 7%; --player-sat: 45%; --tint-surface-l: 18%; --tint-sat: 25%; --tint-line-l: 22%; --glow-alpha: .75;
+}
+[data-theme="black"] { /* extra dark: true black for AMOLED */
+  --color-bg: #000000; --color-surface: #101113; --color-surface-raised: #17181b; --color-surface-pressed: #222428;
+  --color-divider: #1c1e21; --color-scrim: rgba(0, 0, 0, .7);
+  --color-text: #f2f3f5; --color-text-secondary: #a4a8ae; --color-text-tertiary: #6f747b;
+  --color-accent: var(--accent-d); --color-text-on-accent: #0b0c0d;
+  --color-inverse: #ffffff; --color-on-inverse: #111214;
+  --color-control-border: #4a525a; --color-stepper-border: #6b757e; --color-stepper-icon: #c4cbd1;
+  --color-toggle-track: #2a3036; --color-toggle-knob: #aab3ba;
+  --color-heat-empty: #1f2124; --color-roundbtn: rgba(16, 17, 19, .8);
+  --color-toast-bg: #eef0f2; --color-toast-text: #111214;
+  --color-danger: #ff5d5d;
+  --player-bg-l: 0%; --player-sat: 0%; --tint-surface-l: 9%; --tint-sat: 25%; --tint-line-l: 12%; --glow-alpha: .45;
+}
+[data-theme="light"] {
+  --color-bg: #f6f7f9; --color-surface: #ffffff; --color-surface-raised: #eef0f3; --color-surface-pressed: #e3e6ea;
+  --color-divider: #e1e4e8; --color-scrim: rgba(0, 0, 0, .35);
+  --color-text: #15171a; --color-text-secondary: #5b616a; --color-text-tertiary: #8a9099;
+  --color-accent: var(--accent-l); --color-text-on-accent: #ffffff;
+  --color-inverse: #15171a; --color-on-inverse: #ffffff;
+  --color-control-border: #c3c8cf; --color-stepper-border: #9aa1aa; --color-stepper-icon: #3d434a;
+  --color-toggle-track: #d5d9de; --color-toggle-knob: #ffffff;
+  --color-heat-empty: #e3e6ea; --color-roundbtn: rgba(255, 255, 255, .8);
+  --color-toast-bg: #15171a; --color-toast-text: #ffffff;
+  --color-danger: #c62828;
+  --player-bg-l: 95%; --player-sat: 40%; --tint-surface-l: 88%; --tint-sat: 30%; --tint-line-l: 85%; --glow-alpha: .35;
+}
+/* derived from the accent, so they follow theme + accent automatically */
+.phone, [data-theme] {
+  --color-toggle: var(--color-accent);
+  --color-selection-bar: var(--color-accent);
+  --color-accent-muted: color-mix(in srgb, var(--color-accent) 22%, var(--color-bg));
+  --color-selected-row: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg));
+  --color-toggle-track-on: color-mix(in srgb, var(--color-accent) 45%, var(--color-bg));
+}

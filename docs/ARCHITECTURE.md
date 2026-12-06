@@ -109,6 +109,14 @@ Resolution: `podcast override ?: global default`.
 - Outro: reaching `duration − Y` counts as finished (§4.4).
 - Both are recorded as `autoSkippedMs` for the stats.
 
+**Global-only playback behaviours (Settings → General, design round 2):**
+- Rewind on resume: after a pause, resume a few seconds earlier (longer pause → bigger rewind, capped).
+- Autoplay: when Up Next is empty, continue with the newest unplayed episode of the same podcast.
+- Remaining time can be shown adjusted for speed and the outro skip.
+- Keep screen awake while the player is visible; optionally open the full player when playback starts.
+- Sleep timer: minutes or end of episode; auto restart when resuming within 5 min; shake to restart.
+- Streaming: episodes that aren't downloaded can be streamed (optional warning on metered networks).
+
 ### 4.4 Finishing an episode
 - An episode counts as finished when playback ends **or** the position is moved to within the
   last *N* seconds (default 10 s, configurable) and stays there, or playback continues from there.
@@ -143,7 +151,8 @@ Exposed through the Media3 `MediaSession` with custom command buttons:
 ### 4.7 Feed refresh & downloads
 - Periodic refresh via WorkManager (default every 1 h; 15 min is the platform minimum) plus pull-to-refresh.
 - Conditional GET; parse only changed feeds.
-- Auto-download of new episodes, with a configurable "unmetered network only" constraint.
+- Auto-download of new episodes (global switch + per-podcast switch), with configurable "unmetered network only" and "enough free storage" constraints.
+- Auto-queue has a global limit (default 100); at the limit either stop adding or only add `TOP` podcasts.
 - Downloads use a long-running foreground worker with a progress notification.
 - Watch out for OEM background restrictions on Nothing OS; verify on the real device.
 
@@ -158,6 +167,17 @@ so **listening events are logged from the first release**:
 - time saved by: manual skipping, variable speed, trim silence, auto skipping (intro/outro),
 - a yearly review ("Playback"-style) generated from the event log (planned for v1.x).
 
+### 4.10 Appearance
+- Three themes: `DARK` (default), `EXTRA_DARK` (true black for AMOLED), `LIGHT`. Explicit choice; no "follow system".
+- Accent colour from a curated enum (`SKY`, `TEAL`, `GREEN`, `AMBER`, `ORANGE`, `PINK`, `VIOLET`).
+  Each accent has a dark-theme and a light-theme shade, all verified for WCAG AA contrast (4.5:1);
+  there is no free colour picker, so contrast can't break.
+- `:core:designsystem` exposes the tokens from `design/prototype/tokens.css` (`[data-theme]` / `[data-accent]` blocks)
+  as one `PodstashColors` instance per theme × accent. Derived colours (toggle, selection, muted accent, heatmap levels)
+  are computed from the accent, never hard-coded.
+- A Roborazzi screenshot test runs every screen in all three themes.
+- Stored in DataStore; applied instantly without restarting the app.
+
 ## 5. Module layout
 
 ```
@@ -169,7 +189,7 @@ so **listening events are logged from the first release**:
 :core:designsystem      Theme, tokens, custom components (no Material)
 :core:testing           Fakes, test fixtures, sample feeds
 build-logic/            Gradle convention plugins
-design/                 HTML prototype, tokens, flow spec, review tool
+design/                 HTML prototype, tokens, flow spec (FLOWS.md, written during implementation), review tool
 ```
 
 Later: `:wear` (Compose for Wear OS, standalone), and optionally `server/` (home lab).
@@ -178,8 +198,8 @@ Later: `:wear` (Compose for Wear OS, standalone), and optionally `server/` (home
 
 | Entity | Key fields |
 |---|---|
-| `Podcast` | `id`, `feedUrl`, `title`, `author`, `artworkUrl`, `description`, `websiteUrl`, `etag`, `lastModified`, `lastRefreshedAt`, `autoQueueMode`, `playedThroughCutoff`, nullable per-podcast overrides (§4.3) |
-| `Episode` | `id` (stable: hash of `feedUrl` + `guid`), `podcastId`, `guid`, `title`, `publishedAt`, `durationMs`, `audioUrl`, `mimeType`, `sizeBytes`, `description`, `chaptersUrl`, `playState` (NEW / IN_PROGRESS / PLAYED), `positionMs`, `downloadState`, `localPath`, `starred`, `playedAt`, `updatedAt` |
+| `Podcast` | `id`, `feedUrl`, `title`, `author`, `artworkUrl`, `description`, `websiteUrl`, `etag`, `lastModified`, `lastRefreshedAt`, `autoQueueMode`, `autoDownload`, `introSkipMs`, `outroSkipMs`, `playedThroughCutoff`, nullable per-podcast overrides (§4.3: speed, trim level, boost, skip back/forward) |
+| `Episode` | `id` (stable: hash of `feedUrl` + `guid`), `podcastId`, `guid`, `title`, `publishedAt`, `durationMs`, `audioUrl`, `mimeType`, `sizeBytes`, `description`, `chaptersUrl`, `playState` (NEW / IN_PROGRESS / PLAYED), `positionMs`, `downloadState`, `localPath`, `playedAt`, `updatedAt` |
 | `QueueEntry` | `episodeId`, `position` |
 | `SkipSegment` | `episodeId`, `startMs`, `endMs`, `kind` (e.g. AD), `source`. **Table exists in v1, filled in v2** |
 | `ListeningSession` | `id`, `episodeId`, `podcastId`, `startedAt`, `endedAt`, `listenedMs` (wall-clock), `contentMs` (audio covered), `savedBySpeedMs`, `savedBySilenceMs`, `skippedMs`, `autoSkippedMs`. The raw event log every stat and the yearly review is derived from |

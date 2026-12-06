@@ -32,6 +32,14 @@ const PODCASTS = [
   { id: "rest-is-science", title: "The Rest Is Science", author: "Goalhanger", category: "Science", hue: 34, unplayed: 0 },
 ];
 const podById = Object.fromEntries(PODCASTS.map((p) => [p.id, p]));
+// per-podcast settings (ARCHITECTURE §4.2/§4.3): override ?: global default
+for (const p of PODCASTS) {
+  p.autoQueue ??= p.unplayed ? "BOTTOM" : "OFF";
+  p.autoDownload ??= true;
+  p.introSkip ??= 0;
+  p.outroSkip ??= 0;
+}
+podById["more-or-less"].introSkip = 15;
 
 const TITLE_POOL = [
   "The one where everything went wrong", "A short history of almost nothing", "Listener questions, part two",
@@ -79,12 +87,27 @@ const state = {
   showPlayed: false,
   effects: { global: { speed: 1.0, trimOn: true, trim: "mild", boost: true }, perPodcast: { "problem-squared": { speed: 1.1, trimOn: true, trim: "mild", boost: true } } },
   toast: null,
+  sheet: null, // "library-menu" | "player-menu" | "sleep"
+  sleep: null, // minutes left or "end"
+  lib: { sort: "manual", layout: "small", badges: true },
+  appearance: { theme: "dark", accent: "sky" },
+  prefs: {
+    skipFwd: 45, skipBack: 15,
+    rewindOnResume: true, autoplay: true, adjustedRemaining: true, keepAwake: false, autoOpenPlayer: false,
+    sleepAutoRestart: true, sleepShake: true,
+    dlNew: true, dlWifi: true, dlStorage: true,
+    stream: true, warnMobile: true,
+    queueLimit: 100, limitAction: "stop",
+  },
 };
 const current = () => state.stack[state.stack.length - 1];
 const now = () => EPISODES[state.nowId];
 const fx = (pid) => state.effects.perPodcast[pid] || state.effects.global;
-const skipBackOf = (pid) => podById[pid]?.skipBack ?? 10;
-const skipFwdOf = (pid) => podById[pid]?.skipFwd ?? 30;
+const skipBackOf = (pid) => podById[pid]?.skipBack ?? state.prefs.skipBack;
+const skipFwdOf = (pid) => podById[pid]?.skipFwd ?? state.prefs.skipFwd;
+// remaining time: optionally adjusted for speed and the outro skip (General → "Speed-adjusted remaining time")
+const remainingOf = (n) => { const left = Math.max(0, n.dur - n.pos - (podById[n.pid].outroSkip || 0)); return state.prefs.adjustedRemaining ? left / fx(n.pid).speed : n.dur - n.pos; };
+const outroAt = (n) => n.dur - Math.max(FINISH_THRESHOLD, podById[n.pid].outroSkip || 0);
 
 // ---------------------------------------------------------------- helpers
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -103,17 +126,25 @@ function library() {
       <h1 ${R("library.title", "Title “Podcasts”")}>Podcasts</h1>
       <div class="actions">
         ${iconBtn("search", "library.search", "Search button")}
-        ${iconBtn("more", "library.menu", "Overflow menu (sort, layout, …)")}
+        ${iconBtn("more", "library.menu", "Overflow menu (sort, layout, badges)", "open-sheet", 'data-sheet="library-menu"')}
       </div>
     </header>
-    <div class="grid" ${R("library.grid", "Podcast grid")}>
-      ${PODCASTS.map((p) => `
+    <div class="grid ${state.lib.layout}" ${R("library.grid", "Podcast grid")}>
+      ${sortedPodcasts().map((p) => `
         <button class="tile" ${R("library.tile", "Podcast tile")} data-action="open-podcast" data-pid="${p.id}">
           ${art(p)}
-          ${p.unplayed ? `<span class="badge" ${R("library.badge", "Unplayed count badge")}>${p.unplayed}</span>` : ""}
+          ${p.unplayed && state.lib.badges ? `<span class="badge" ${R("library.badge", "Unplayed count badge")}>${p.unplayed}</span>` : ""}
         </button>`).join("")}
     </div>
   </div>`;
+}
+
+const latestDate = (pid) => Math.max(0, ...Object.values(EPISODES).filter((e) => e.pid === pid).map((e) => +e.date));
+function sortedPodcasts() {
+  const list = [...PODCASTS];
+  if (state.lib.sort === "name") list.sort((a, b) => a.title.localeCompare(b.title));
+  if (state.lib.sort === "latest") list.sort((a, b) => latestDate(b.id) - latestDate(a.id));
+  return list;
 }
 
 function podcast(pid) {
@@ -137,15 +168,15 @@ function podcast(pid) {
     <div class="hero">
       <div class="toprow">
         <button class="roundbtn" ${R("podcast.back", "Back button")} data-action="back">${icon("back")}</button>
+        <span class="right">
+          <button class="roundbtn subbed" ${R("podcast.subscribed", "Subscribed indicator (tap: unfollow)")} data-action="noop" data-msg="Unfollow lives on the podcast settings page">${icon("check", 20)}</button>
+          <button class="roundbtn" ${R("podcast.settings", "Podcast settings (auto-queue, skip, effects)")} data-action="open-page" data-page="podsettings" data-pid="${pid}">${icon("settings", 22)}</button>
+        </span>
       </div>
       <div ${R("podcast.art", "Podcast artwork")}>${art(p)}</div>
       <div class="meta" ${R("podcast.meta", "Category · author line")}>${esc(p.category)} · <a>${esc(p.author)}</a></div>
       <h2 ${R("podcast.title", "Podcast title (tap to collapse details)")}>${esc(p.title)} ${icon("chevronUp", 20)}</h2>
       <div class="rating" ${R("podcast.rating", "Star rating")}>${"★★★★☆"} <b>4.7</b> (4.3K)</div>
-      <div class="podactions">
-        <span class="sub" ${R("podcast.subscribed", "Subscribed indicator / unsubscribe")}>${icon("check", 20)}</span>
-        ${iconBtn("settings", "podcast.settings", "Podcast settings (auto-queue, skip, effects)", "noop")}
-      </div>
     </div>
     <p class="desc" ${R("podcast.description", "Podcast description")}>${esc(p.title)}: a placeholder description of the show. Hosts, topics and the general vibe go here, a few lines at most.</p>
     <div class="infocard" ${R("podcast.infoCard", "Info card (author, website, schedule)")}>
@@ -253,12 +284,11 @@ function profile() {
 }
 
 function stats() {
-  const COLORS = ["#33363b", "#2f5266", "#2f6f8f", "#3593c2", "#3cb6f0"];
   const WEEKS = 20;
   let cells = "";
   for (let i = 0; i < 7 * WEEKS; i++) {
     const lvl = Math.floor(Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1) * 5);
-    cells += `<span class="cell" style="background:${COLORS[lvl]}"></span>`;
+    cells += `<span class="cell lv${lvl}"></span>`;
   }
   const months = [["Aug", 1], ["Sep", 6], ["Oct", 10], ["Nov", 14], ["Dec", 19]];
   const saved = [["forward", "Skipping", "7d 2h", "stats.saved.skipping"], ["gauge", "Variable speed", "41d 4h", "stats.saved.speed"],
@@ -280,7 +310,7 @@ function stats() {
           <div class="grid7">${cells}</div>
         </div>
       </div>
-      <div class="legend">Less ${COLORS.map((c) => `<span class="cell" style="background:${c}"></span>`).join("")} More</div>
+      <div class="legend">Less ${[0, 1, 2, 3, 4].map((l) => `<span class="cell lv${l}"></span>`).join("")} More</div>
     </div>
     <div class="section-title">Time saved by</div>
     <div class="statcards">
@@ -292,16 +322,162 @@ function stats() {
 
 function settings() {
   const rows = [
-    ["settings", "General", "settings.general"], ["bell", "Notifications", "settings.notifications"], ["user", "Appearance", "settings.appearance"],
-    ["file", "Storage & data use", "settings.storage"], ["archive", "Auto archive", "settings.autoArchive"], ["download", "Auto download", "settings.autoDownload"],
-    ["listPlus", "Auto add to Up Next", "settings.autoQueue"], ["volume", "Headphone controls", "settings.headphones"], ["refresh", "Import & export OPML", "settings.opml"],
-    ["clock", "Restore from local history", "settings.restore"], ["more", "Advanced", "settings.advanced"], ["lock", "Privacy", "settings.privacy"], ["info", "About", "settings.about"],
+    ["settings", "General", "settings.general", "general"],
+    ["palette", "Appearance", "settings.appearance", "appearance"],
+    ["file", "Storage & data use", "settings.storage", "storage"],
+    ["download", "Auto download", "settings.autoDownload", "autodl"],
+    ["listPlus", "Auto add to Up Next", "settings.autoQueue", "autoqueue"],
+    ["refresh", "Import & export OPML", "settings.opml", "opml"],
+    ["info", "About", "settings.about"],
   ];
   return `
   <div class="subbar">${iconBtn("back", "settings.back", "Back", "back")}<h2>Settings</h2></div>
   <div class="scroll" data-scroll="settings">
-    ${rows.map(([ic, t, id]) => `<button class="menurow" ${R(id, `Settings: ${t}`)} data-action="noop" data-msg="${t}">${icon(ic)}<span class="grow">${t}</span></button>`).join("")}
+    ${rows.map(([ic, t, id, page]) => `<button class="menurow" ${R(id, `Settings: ${t}`)} data-action="${page ? "open-page" : "noop"}" data-page="${page || ""}" data-msg="${t}">${icon(ic)}<span class="grow">${t}</span>${page ? icon("chevronRight", 20) : ""}</button>`).join("")}
   </div>`;
+}
+
+// ---- settings building blocks (one look for every settings page)
+const secs = (n) => (n ? `${n} s` : "Off");
+const tgt = (pid) => (pid ? podById[pid] : state.prefs);
+const pidAttr = (pid) => (pid ? `data-pid="${pid}"` : "");
+const rowText = (t, d) => `<div class="txt"><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ""}</div>`;
+function rToggle(id, t, d, key, pid) {
+  return `<div class="setrow" ${R(id, t)} data-action="pref-toggle" data-key="${key}" ${pidAttr(pid)}>${rowText(t, d)}<button class="toggle ${tgt(pid)[key] ? "on" : ""}"></button></div>`;
+}
+function rValue(id, t, value, action = "noop", extra = "") {
+  return `<div class="setrow" ${R(id, t)} data-action="${action}" data-msg="${esc(t)}" ${extra}>${rowText(t, value)}${action === "noop" ? "" : icon("chevronRight", 20)}</div>`;
+}
+function rStepper(id, t, d, key, { pid, step = 5, min = 0, max = 600, def, unit = secs } = {}) {
+  const v = tgt(pid)[key] ?? def;
+  const shown = tgt(pid)[key] == null && def != null ? `Default (${unit(def)})` : unit(v);
+  return `<div class="setrow" ${R(id, t)}>${rowText(t, `${shown}${d ? ` · ${d}` : ""}`)}
+    <span class="stepper"><button class="circ" data-action="pref-step" data-key="${key}" data-d="${-step}" data-min="${min}" data-max="${max}" data-def="${def ?? ""}" ${pidAttr(pid)}>${icon("minus", 16)}</button><button class="circ" data-action="pref-step" data-key="${key}" data-d="${step}" data-min="${min}" data-max="${max}" data-def="${def ?? ""}" ${pidAttr(pid)}>${icon("plus", 16)}</button></span></div>`;
+}
+function rSeg(id, t, d, key, options, pid) {
+  return `<div class="setrow col" ${R(id, t)}>${rowText(t, d)}<div class="seg">${options.map(([v, l]) => `<button class="${tgt(pid)[key] === v ? "active" : ""}" data-action="pref-set" data-key="${key}" data-val="${v}" ${pidAttr(pid)}>${l}</button>`).join("")}</div></div>`;
+}
+const group = (title, rows) => `${title ? `<div class="section-title">${title}</div>` : ""}<div class="setgroup">${rows.join("")}</div>`;
+const page = (id, title, body) => `
+  <div class="subbar">${iconBtn("back", `${id}.back`, "Back", "back")}<h2>${title}</h2></div>
+  <div class="scroll" data-scroll="${id}">${body}</div>`;
+
+function podsettings(pid) {
+  const p = podById[pid], f = fx(pid);
+  const fxText = `Speed ${f.speed.toFixed(1)}×, trim silence ${f.trimOn ? f.trim : "off"}, volume boost ${f.boost ? "on" : "off"}${state.effects.perPodcast[pid] ? "" : " (defaults)"}`;
+  return page("podsettings", esc(p.title), `
+    <div class="podhead" style="--art-hue:${p.hue}">${art(p, "sm")}<div><b>${esc(p.title)}</b><span>${esc(p.author)}</span></div></div>
+    ${group("New episodes", [
+      rToggle("podsettings.autoDownload", "Auto download", "Download new episodes automatically", "autoDownload", pid),
+      rSeg("podsettings.autoQueue", "Add to Up Next", "Where new episodes land in the queue", "autoQueue", [["TOP", "Top"], ["BOTTOM", "Bottom"], ["OFF", "Off"]], pid),
+    ])}
+    ${group("Playback", [
+      rValue("podsettings.effects", "Playback effects", fxText),
+      rStepper("podsettings.skipBack", "Skip back", "", "skipBack", { pid, def: state.prefs.skipBack, min: 5, max: 120 }),
+      rStepper("podsettings.skipFwd", "Skip forward", "", "skipFwd", { pid, def: state.prefs.skipFwd, min: 5, max: 120 }),
+    ])}
+    ${group("Auto skipping", [
+      rStepper("podsettings.introSkip", "Skip intro", "start new episodes here", "introSkip", { pid }),
+      rStepper("podsettings.outroSkip", "Skip outro", "counts as finished", "outroSkip", { pid }),
+    ])}
+    <button class="danger" ${R("podsettings.unfollow", "Unfollow button")} data-action="unfollow" data-pid="${pid}">Unfollow</button>
+    <p class="footnote">Unfollowing deletes this podcast's downloads and removes its episodes from Up Next. Your listening stats are kept.</p>`);
+}
+
+function general() {
+  return page("general", "General", `
+    ${group("Skip defaults", [
+      rStepper("general.skipFwd", "Skip forward", "podcasts can override", "skipFwd", { min: 5, max: 120 }),
+      rStepper("general.skipBack", "Skip back", "podcasts can override", "skipBack", { min: 5, max: 120 }),
+    ])}
+    ${group("Player", [
+      rToggle("general.rewindOnResume", "Rewind on resume", "Go back a few seconds when you resume after a pause", "rewindOnResume"),
+      rToggle("general.autoplay", "Autoplay", "When Up Next is empty, keep playing episodes from the same podcast", "autoplay"),
+      rToggle("general.adjustedRemaining", "Speed-adjusted remaining time", "Remaining time accounts for playback speed and auto skips", "adjustedRemaining"),
+      rToggle("general.keepAwake", "Keep screen awake", "The screen won't lock while the player is open and playing", "keepAwake"),
+      rToggle("general.autoOpenPlayer", "Open player automatically", "The full player opens when you start an episode", "autoOpenPlayer"),
+    ])}
+    ${group("Sleep timer", [
+      rToggle("general.sleepAutoRestart", "Auto restart", "Restart the timer if you resume within 5 minutes after it stopped playback", "sleepAutoRestart"),
+      rToggle("general.sleepShake", "Shake to restart", "Shake the phone to restart a running or just-expired timer", "sleepShake"),
+    ])}`);
+}
+
+function storage() {
+  const dl = Object.values(EPISODES).filter((e) => e.downloaded && !e.played).length;
+  return page("storage", "Storage & data use", `
+    ${group("Usage", [
+      rValue("storage.usage", "Downloaded episodes", `${dl} episodes · ${(dl * 0.061).toFixed(1)} GB`),
+      `<div class="setrow" ${R("storage.clear", "Delete all downloads")} data-action="noop" data-msg="Delete all downloads (asks first)">${rowText('<span style="color:var(--color-danger)">Delete all downloads</span>', "Episodes stay unplayed and download again on demand")}</div>`,
+    ])}
+    ${group("Streaming", [
+      rToggle("storage.stream", "Stream if not downloaded", "Play episodes that aren't downloaded yet by streaming them", "stream"),
+      ...(state.prefs.stream ? [rToggle("storage.warnMobile", "Warn on mobile data", "Ask before streaming over a metered connection", "warnMobile")] : []),
+    ])}`);
+}
+
+function autodl() {
+  const on = PODCASTS.filter((p) => p.autoDownload).length;
+  return page("autodl", "Auto download", `
+    ${group("", [
+      rToggle("autodl.new", "New episodes", `Download new episodes as they're released · ${on} of ${PODCASTS.length} podcasts (switch per podcast on its settings page)`, "dlNew"),
+    ])}
+    ${group("Only download when", [
+      rToggle("autodl.wifi", "On unmetered Wi-Fi", "Otherwise downloads wait for Wi-Fi", "dlWifi"),
+      rToggle("autodl.storage", "Enough storage is free", "Pause downloads when the phone runs low on space", "dlStorage"),
+    ])}`);
+}
+
+function autoqueue() {
+  const label = { TOP: "To top", BOTTOM: "To bottom", OFF: "Off" };
+  return page("autoqueue", "Auto add to Up Next", `
+    ${group("", [
+      rStepper("autoqueue.limit", "Queue limit", "", "queueLimit", { step: 10, min: 10, max: 500, unit: (n) => `${n} episodes` }),
+      rSeg("autoqueue.limitAction", "If the limit is reached", "", "limitAction", [["stop", "Stop adding"], ["top", "Only add to top"]]),
+    ])}
+    <div class="section-title"><span>Podcasts</span><span>tap to change</span></div>
+    <div class="setgroup">
+      ${[...PODCASTS].sort((a, b) => a.title.localeCompare(b.title)).map((p) => `
+        <div class="setrow podrow" ${R("autoqueue.row", "Per-podcast auto-queue row")} data-action="cycle-queue" data-pid="${p.id}">
+          ${art(p, "sm")}${rowText(esc(p.title), `<span class="${p.autoQueue === "OFF" ? "" : "accent"}">${label[p.autoQueue]}</span>`)}
+        </div>`).join("")}
+    </div>`);
+}
+
+const THEMES = [["dark", "Dark"], ["black", "Extra dark"], ["light", "Light"]];
+const ACCENTS = [["sky", "Sky"], ["teal", "Teal"], ["green", "Green"], ["amber", "Amber"], ["orange", "Orange"], ["pink", "Pink"], ["violet", "Violet"]];
+function appearance() {
+  const a = state.appearance;
+  return page("appearance", "Appearance", `
+    <div class="section-title">Theme</div>
+    <div class="themes" ${R("appearance.theme", "Theme picker (Dark / Extra dark / Light)")}>
+      ${THEMES.map(([k, l]) => `
+        <button class="themecard ${a.theme === k ? "active" : ""}" data-action="appearance-set" data-key="theme" data-val="${k}">
+          <div class="tprev" data-theme="${k}"><span class="tp-title"></span><span class="tp-grid"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="tp-line"></span><span class="tp-line short"></span><span class="tp-mini"><b></b></span><span class="tp-nav"><i></i><i></i><i></i><i></i></span></div>
+          ${l}
+        </button>`).join("")}
+    </div>
+    <p class="footnote" ${R("appearance.themeHint", "Theme hint")}>${a.theme === "black" ? "True black backgrounds: saves battery on OLED screens like the Nothing Phone 3." : a.theme === "light" ? "Light backgrounds; accents switch to deeper shades so text stays readable." : "Dark grey backgrounds, easy on the eyes."}</p>
+    <div class="section-title">Accent colour</div>
+    <div class="swatches" ${R("appearance.accent", "Accent colour picker")}>
+      ${ACCENTS.map(([k, l]) => `
+        <button class="swatch ${a.accent === k ? "active" : ""}" data-action="appearance-set" data-key="accent" data-val="${k}">
+          <span class="dot" data-theme="${a.theme}" data-accent="${k}">${a.accent === k ? icon("check", 22) : ""}</span>${l}
+        </button>`).join("")}
+    </div>
+    <p class="footnote">Every accent is contrast-checked in all three themes.</p>`);
+}
+
+function opml() {
+  return page("opml", "Import & export OPML", `
+    ${group("Import", [
+      rValue("opml.importFile", "Select file", "Import podcasts from an OPML file", "noop"),
+      rValue("opml.importUrl", "From URL", "Import from an OPML file on the web", "noop"),
+    ])}
+    <p class="footnote">Add <code>podstash:playedThrough="2026-11-30"</code> to an outline and everything up to that date is imported as played.</p>
+    ${group("Export", [
+      rValue("opml.export", "Save file", "Export all podcasts to an OPML file", "noop"),
+    ])}`);
 }
 
 // ---------------------------------------------------------------- chrome & overlays
@@ -338,7 +514,7 @@ function player() {
       <div class="podname" ${R("player.podcast", "Podcast name")}>${esc(p.title)}</div>
       <div ${R("player.scrubber", "Scrubber + times")}>
         <input type="range" class="scrubber js-scrub" min="0" max="${n.dur}" value="${n.pos}">
-        <div class="times"><span class="js-elapsed">${fmt(n.pos)}</span><span class="js-remaining">-${fmt(n.dur - n.pos)}</span></div>
+        <div class="times"><span class="js-elapsed">${fmt(n.pos)}</span><span class="js-remaining">-${fmt(remainingOf(n))}</span></div>
       </div>
       <div class="transport">
         <button class="skip" ${R("player.skipBack", "Skip back button")} data-action="skip-back">${icon("rewind")}<b>${skipBackOf(n.pid)}</b></button>
@@ -347,8 +523,8 @@ function player() {
       </div>
       <div class="toolbar" ${R("player.toolbar", "Player toolbar")}>
         ${iconBtn("gauge", "player.effects", "Playback effects button", "open-effects", `style="color:var(--color-toggle)"`)}
-        ${iconBtn("sleep", "player.sleep", "Sleep timer")}
-        ${iconBtn("more", "player.menu", "Player overflow menu")}
+        ${iconBtn("sleep", "player.sleep", "Sleep timer", "open-sheet", `data-sheet="sleep" ${state.sleep != null ? 'style="color:var(--color-toggle)"' : ""}`)}
+        ${iconBtn("more", "player.menu", "Player overflow menu", "open-sheet", 'data-sheet="player-menu"')}
       </div>`;
   } else if (state.playerTab === "details") {
     body = `<div class="detailstext" ${R("player.details", "Episode show notes")}><h3 style="color:var(--color-text);margin-bottom:8px">${esc(n.title)}</h3>Show notes for this episode. Links, chapter list, sponsors and credits appear here as rich text from the feed.</div>`;
@@ -367,6 +543,7 @@ function player() {
     </div>
     <div class="body">${body}</div>
     ${state.effectsOpen ? effects(n, p, f) : ""}
+    ${sheetOverlay()}
   </div>`;
 }
 
@@ -424,15 +601,47 @@ function lockscreen() {
   </div>`;
 }
 
+function sheetOverlay() {
+  const s = state.sheet; if (!s) return "";
+  const opt = (id, ic, t, action, extra = "", danger = false) => `<button class="menurow" ${R(id, t)} data-action="${action}" ${extra}>${icon(ic)}<span class="grow" ${danger ? 'style="color:var(--color-danger)"' : ""}>${t}</span></button>`;
+  let body = "";
+  if (s === "library-menu") {
+    const l = state.lib;
+    body = `<h3>Podcasts</h3>
+      <div class="fxrow" ${R("libmenu.sort", "Sort order")}>${icon("list")}<div class="grow"><span class="name">Sort by</span>
+        <div class="seg">${[["manual", "Drag & drop"], ["name", "Name"], ["latest", "Latest episode"]].map(([k, t]) => `<button class="${l.sort === k ? "active" : ""}" data-action="lib-set" data-key="sort" data-val="${k}">${t}</button>`).join("")}</div></div></div>
+      <div class="fxrow" ${R("libmenu.layout", "Grid size")}>${icon("grid")}<div class="grow"><span class="name">Layout</span>
+        <div class="seg">${[["big", "Large grid"], ["small", "Small grid"]].map(([k, t]) => `<button class="${l.layout === k ? "active" : ""}" data-action="lib-set" data-key="layout" data-val="${k}">${t}</button>`).join("")}</div></div></div>
+      <div class="fxrow" ${R("libmenu.badges", "Unplayed badges")}>${icon("info")}<div class="grow"><div class="line"><span class="name">Unplayed badges</span><button class="toggle ${l.badges ? "on" : ""}" data-action="lib-toggle" data-key="badges"></button></div></div></div>`;
+  } else if (s === "player-menu") {
+    body = `<h3>Episode</h3>
+      ${opt("playermenu.goto", "chevronRight", "Go to podcast", "goto-podcast")}
+      ${opt("playermenu.played", "checkCircle", "Mark as played", "menu-played")}
+      ${opt("playermenu.removeDownload", "x", "Remove download", "noop", 'data-msg="Download removed · keeps playing by streaming"')}`;
+  } else if (s === "sleep") {
+    const active = state.sleep != null;
+    body = `<h3>${active ? `Sleep timer · ${state.sleep === "end" ? "end of episode" : `${state.sleep} min left`}` : "Sleep timer"}</h3>
+      ${[5, 15, 30, 45, 60].map((m) => opt("sleep.option", "clock", `${m} minutes`, "sleep-set", `data-val="${m}"`)).join("")}
+      ${opt("sleep.end", "sleep", "End of episode", "sleep-set", 'data-val="end"')}
+      ${active ? opt("sleep.off", "x", "Turn off", "sleep-set", 'data-val="off"', true) : ""}`;
+  }
+  const hue = now() ? podById[now().pid].hue : 200;
+  return `<div class="scrim" data-action="close-sheet"></div>
+    <div class="sheet ${state.playerOpen ? "" : "plain"}" style="--art-hue:${hue}" data-screen="sheet-${s}" ${R(`screen.sheet.${s}`, `Sheet: ${s}`)}><div class="handle"></div>${body}</div>`;
+}
+
 const statusIcons = () => `<span>10:40</span><span class="sys">${icon("wifi", 16)}${icon("battery", 20)}</span>`;
 
 // ---------------------------------------------------------------- render
-const SCREENS = { library, podcast, upnext, discover, profile, stats, settings };
-const TAB_OF = { library: "library", podcast: "library", stats: "profile", settings: "profile", upnext: "upnext", discover: "discover", profile: "profile" };
+const SCREENS = { library, podcast, upnext, discover, profile, stats, settings, podsettings, general, appearance, storage, autodl, autoqueue, opml };
+const TAB_OF = { library: "library", podcast: "library", podsettings: "library", upnext: "upnext", discover: "discover" }; // everything else lives under Profile
 const scrollMemo = {};
 
 function render() {
   const app = document.getElementById("app");
+  const phone = app.parentElement;
+  phone.dataset.theme = state.appearance.theme;
+  phone.dataset.accent = state.appearance.accent;
   app.querySelectorAll("[data-scroll]").forEach((el) => (scrollMemo[el.dataset.scroll] = el.scrollTop));
   const t = current();
   const n = now();
@@ -440,9 +649,10 @@ function render() {
     <div class="statusbar">${statusIcons()}</div>
     <section class="screen with-chrome" data-screen="${t.screen}" ${R(`screen.${t.screen}`, `${t.screen} screen`)} style="--art-hue:${n ? podById[n.pid].hue : 200}">
       ${SCREENS[t.screen](t.pid)}
-      ${chrome(TAB_OF[t.screen])}
+      ${chrome(TAB_OF[t.screen] || "profile")}
     </section>
     ${state.playerOpen ? player() : ""}
+    ${state.playerOpen ? "" : sheetOverlay()}
     ${state.lock ? lockscreen() : ""}
     ${state.toast ? `<div class="toast">${esc(state.toast)}</div>` : ""}`;
   app.querySelectorAll("[data-scroll]").forEach((el) => (el.scrollTop = scrollMemo[el.dataset.scroll] || 0));
@@ -451,6 +661,7 @@ function render() {
 
 function currentGoto() {
   if (state.lock) return "lockscreen";
+  if (state.sheet) return state.sheet;
   if (state.playerOpen) return state.effectsOpen ? "effects" : "player";
   if (state.selectMode) return "select";
   return current().screen;
@@ -461,7 +672,7 @@ function paintProgress() {
   const n = now(); if (!n) return;
   document.querySelectorAll(".js-progress").forEach((el) => (el.style.width = `${(n.pos / n.dur) * 100}%`));
   document.querySelectorAll(".js-elapsed").forEach((el) => (el.textContent = fmt(n.pos)));
-  document.querySelectorAll(".js-remaining").forEach((el) => (el.textContent = `-${fmt(n.dur - n.pos)}`));
+  document.querySelectorAll(".js-remaining").forEach((el) => (el.textContent = `-${fmt(remainingOf(n))}`));
   document.querySelectorAll(".js-scrub").forEach((el) => { if (document.activeElement !== el) el.value = n.pos; });
 }
 
@@ -480,9 +691,11 @@ function finishCurrent(reason) {
   n.played = true; n.pos = 0; n.downloaded = false;
   const p = podById[n.pid];
   if (p.unplayed > 0 && p.unplayed < 99) p.unplayed--;
-  const next = state.queue.shift();
+  let next = state.queue.shift(), auto = false;
+  if (!next && state.prefs.autoplay) { next = pick(n.pid); auto = !!next; }
   state.nowId = next || null;
-  toast(`${reason} · marked played, file deleted${next ? " · playing next" : ""}`);
+  if (next && !EPISODES[next].pos) EPISODES[next].pos = podById[EPISODES[next].pid].introSkip || 0;
+  toast(`${reason} · marked played, file deleted${next ? (auto ? " · autoplay from same podcast" : " · playing next") : ""}`);
 }
 
 function playEpisode(id) {
@@ -490,7 +703,10 @@ function playEpisode(id) {
   if (state.nowId) state.queue.unshift(state.nowId); // interrupted episode goes to the top of Up Next
   state.queue = state.queue.filter((q) => q !== id);
   state.nowId = id;
+  const e = EPISODES[id];
+  if (!e.pos && podById[e.pid].introSkip) { e.pos = podById[e.pid].introSkip; toast(`Intro skipped (${e.pos} s)`); }
   state.playing = true;
+  if (state.prefs.autoOpenPlayer) { state.playerOpen = true; state.playerTab = "playing"; }
   render();
 }
 
@@ -499,21 +715,45 @@ setInterval(() => {
   if (!state.playing || !n) return;
   n.pos += fx(n.pid).speed;
   if (n.pos >= n.dur) finishCurrent("Episode finished");
+  else if (podById[n.pid].outroSkip && n.pos >= n.dur - podById[n.pid].outroSkip) finishCurrent("Outro skipped");
   else paintProgress();
 }, 1000);
 
 // ---------------------------------------------------------------- events
 const ACTIONS = {
   noop: (b) => toast(`${b.dataset.msg || "Action"}: not part of the prototype flow`),
-  tab: (b) => { state.stack = [{ screen: b.dataset.tab }]; state.playerOpen = false; state.effectsOpen = false; state.selectMode = false; render(); },
+  tab: (b) => { state.stack = [{ screen: b.dataset.tab }]; state.playerOpen = false; state.sheet = null; state.effectsOpen = false; state.selectMode = false; render(); },
   "open-podcast": (b) => { state.stack.push({ screen: "podcast", pid: b.dataset.pid }); state.selectMode = false; render(); },
   back: () => { if (state.stack.length > 1) state.stack.pop(); state.selectMode = false; render(); },
   "open-stats": () => { state.stack.push({ screen: "stats" }); render(); },
   "open-settings": () => { state.stack.push({ screen: "settings" }); render(); },
   "play-ep": (b) => playEpisode(b.dataset.ep),
-  "toggle-play": () => { if (now()) { state.playing = !state.playing; render(); } },
+  "toggle-play": () => {
+    const n = now(); if (!n) return;
+    state.playing = !state.playing;
+    if (state.playing && state.prefs.rewindOnResume && n.pos > 0) n.pos = Math.max(0, n.pos - 3); // real app: scales with pause length
+    render();
+  },
+  "open-page": (b) => { state.stack.push({ screen: b.dataset.page, pid: b.dataset.pid }); render(); },
+  "open-sheet": (b) => { state.sheet = b.dataset.sheet; render(); },
+  "close-sheet": () => { state.sheet = null; render(); },
+  "appearance-set": (b) => { state.appearance[b.dataset.key] = b.dataset.val; render(); },
+  "lib-set": (b) => { state.lib[b.dataset.key] = b.dataset.val; render(); },
+  "lib-toggle": (b) => { state.lib[b.dataset.key] = !state.lib[b.dataset.key]; render(); },
+  "pref-toggle": (b) => { const o = tgt(b.dataset.pid); o[b.dataset.key] = !o[b.dataset.key]; render(); },
+  "pref-set": (b) => { tgt(b.dataset.pid)[b.dataset.key] = b.dataset.val; render(); },
+  "pref-step": (b) => {
+    const o = tgt(b.dataset.pid), k = b.dataset.key, def = b.dataset.def === "" ? 0 : +b.dataset.def;
+    o[k] = Math.min(+b.dataset.max, Math.max(+b.dataset.min, (o[k] ?? def) + +b.dataset.d));
+    render();
+  },
+  "cycle-queue": (b) => { const p = podById[b.dataset.pid]; p.autoQueue = { TOP: "BOTTOM", BOTTOM: "OFF", OFF: "TOP" }[p.autoQueue]; render(); },
+  unfollow: (b) => toast(`Unfollow ${podById[b.dataset.pid].title}? (asks first, then deletes downloads)`),
+  "goto-podcast": () => { const n = now(); if (!n) return; state.sheet = null; state.playerOpen = false; state.stack = [{ screen: "library" }, { screen: "podcast", pid: n.pid }]; render(); },
+  "menu-played": () => { state.sheet = null; finishCurrent("Marked played"); },
+  "sleep-set": (b) => { const v = b.dataset.val; state.sleep = v === "off" ? null : v === "end" ? "end" : +v; state.sheet = null; toast(v === "off" ? "Sleep timer off" : `Sleep timer: ${v === "end" ? "end of episode" : `${v} minutes`}`); },
   "skip-back": () => { const n = now(); if (n) { n.pos = Math.max(0, n.pos - skipBackOf(n.pid)); paintProgress(); } },
-  "skip-fwd": () => { const n = now(); if (n) { n.pos = Math.min(n.dur, n.pos + skipFwdOf(n.pid)); if (n.pos >= n.dur - FINISH_THRESHOLD) finishCurrent("Skipped to end"); else paintProgress(); } },
+  "skip-fwd": () => { const n = now(); if (n) { n.pos = Math.min(n.dur, n.pos + skipFwdOf(n.pid)); if (n.pos >= outroAt(n)) finishCurrent("Skipped to end"); else paintProgress(); } },
   "open-player": () => { if (now()) { state.playerOpen = true; state.playerTab = "playing"; render(); } },
   "close-player": () => { state.playerOpen = false; state.effectsOpen = false; render(); },
   "player-tab": (b) => { state.playerTab = b.dataset.tab; render(); },
@@ -559,13 +799,13 @@ document.addEventListener("input", (e) => {
   if (!e.target.classList.contains("js-scrub")) return;
   const n = now(); n.pos = +e.target.value;
   document.querySelectorAll(".js-elapsed").forEach((el) => (el.textContent = fmt(n.pos)));
-  document.querySelectorAll(".js-remaining").forEach((el) => (el.textContent = `-${fmt(n.dur - n.pos)}`));
+  document.querySelectorAll(".js-remaining").forEach((el) => (el.textContent = `-${fmt(remainingOf(n))}`));
 });
 document.addEventListener("change", (e) => {
   if (!e.target.classList.contains("js-scrub")) return;
   const n = now();
   e.target.blur();
-  if (n.pos >= n.dur - FINISH_THRESHOLD) finishCurrent("Scrubbed to end");
+  if (n.pos >= outroAt(n)) finishCurrent("Scrubbed to end");
   else paintProgress();
 });
 
@@ -581,13 +821,23 @@ const GOTO = {
   profile: () => ({ stack: [{ screen: "profile" }] }),
   stats: () => ({ stack: [{ screen: "profile" }, { screen: "stats" }] }),
   settings: () => ({ stack: [{ screen: "profile" }, { screen: "settings" }] }),
+  podsettings: () => ({ stack: [{ screen: "library" }, { screen: "podcast", pid: "more-or-less" }, { screen: "podsettings", pid: "more-or-less" }] }),
+  "library-menu": () => ({ stack: [{ screen: "library" }], sheet: "library-menu" }),
+  "player-menu": () => ({ playerOpen: true, playerTab: "playing", sheet: "player-menu" }),
+  sleep: () => ({ playerOpen: true, playerTab: "playing", sheet: "sleep" }),
+  general: () => ({ stack: [{ screen: "profile" }, { screen: "settings" }, { screen: "general" }] }),
+  appearance: () => ({ stack: [{ screen: "profile" }, { screen: "settings" }, { screen: "appearance" }] }),
+  storage: () => ({ stack: [{ screen: "profile" }, { screen: "settings" }, { screen: "storage" }] }),
+  autodl: () => ({ stack: [{ screen: "profile" }, { screen: "settings" }, { screen: "autodl" }] }),
+  autoqueue: () => ({ stack: [{ screen: "profile" }, { screen: "settings" }, { screen: "autoqueue" }] }),
+  opml: () => ({ stack: [{ screen: "profile" }, { screen: "settings" }, { screen: "opml" }] }),
   lockscreen: () => ({ lock: true }),
 };
 document.querySelector(".bench").addEventListener("click", (e) => {
   const b = e.target.closest(".goto"); if (!b) return;
   e.stopPropagation();
   if (!state.nowId) state.nowId = state.queue.shift() || null;
-  Object.assign(state, { lock: false, playerOpen: false, effectsOpen: false, selectMode: false, selected: new Set() }, GOTO[b.dataset.goto]());
+  Object.assign(state, { lock: false, playerOpen: false, effectsOpen: false, sheet: null, selectMode: false, selected: new Set() }, GOTO[b.dataset.goto]());
   render();
 }, true);
 
