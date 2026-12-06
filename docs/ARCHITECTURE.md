@@ -234,3 +234,17 @@ Every mutable row carries `updatedAt` so a future sync (watch / home-lab server)
 | **Optional "keep only newest unplayed" rule for news podcasts** | Auto-queue rules live in one place in `:core:model` |
 | **Yearly review ("Playback"-style)** | `ListeningSession` event log from day one |
 | **Local files with folders** (shown as coloured letter tiles in the library) | To be specified with the architect before implementation |
+
+## 9. Implementation notes (deviations and pinned choices)
+
+Decisions made while implementing, with the reason. Versions live in `gradle/libs.versions.toml`.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-06 | Kotlin **2.4.21**, not 2.5.0 | Hilt 2.61 can only read Kotlin metadata up to 2.4. Bump when Hilt supports 2.5 |
+| 2026-12-06 | `compileSdk` **37.2** (minor SDK), `targetSdk` 37 | The Dec 2026 AndroidX/Compose releases require compiling against 37.1+ |
+| 2026-12-06 | detekt **1.23.8** with its own Kotlin pinned to 2.0.21 | detekt 2.x is still alpha. 1.23 is the latest stable and runs isolated from the project's Kotlin |
+| 2026-12-06 | No `compose-ui-tooling` (Android Studio previews) | It depends on `material3`, which the guard forbids. Previews aren't used; screenshot tests replace them |
+| 2026-12-06 | `ksp.incremental=false` | KSP 2.3.15 + Kotlin 2.4 fail on incremental builds ("Number of loaded files in snapshots differs"). The project is small; full KSP runs are fast |
+| 2026-12-06 | Application ID `app.podstash` (debug builds: `app.podstash.debug`) | Matches the OPML namespace domain. Final once uploaded to Play (M6) |
+| 2026-12-06 | No-Material guard is a Gradle task (`checkNoMaterial`) wired into `preBuild` | Inspects the *resolved* graph, so BOM constraints don't trip it but any real artifact does |

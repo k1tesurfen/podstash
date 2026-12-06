@@ -1,0 +1,17 @@
+plugins {
+    alias(libs.plugins.podstash.android.library)
+    alias(libs.plugins.podstash.hilt)
+    alias(libs.plugins.podstash.room)
+}
+
+dependencies {
+    api(project(":core:model"))
+    implementation(project(":core:feed"))
+    implementation(libs.datastore.preferences)
+    implementation(libs.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+    implementation(libs.kotlinx.coroutines.android)
+    testImplementation(project(":core:testing"))
+    testImplementation(libs.work.testing)
+}
