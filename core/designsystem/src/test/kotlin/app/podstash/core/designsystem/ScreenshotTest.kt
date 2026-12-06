@@ -41,6 +41,9 @@ abstract class ScreenshotTest {
                 }
             }
         }
+        // let enter animations settle; an occasional blank first frame was seen otherwise
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
         compose.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/${name}_${theme.name.lowercase()}.png",
             // Tolerates sub-pixel anti-aliasing differences between macOS and the Linux CI runner.
