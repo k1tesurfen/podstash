@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- podstash mark (assets/podstash-icon.svg, 1000×1000) scaled into the 72 dp visible area of a 108 dp adaptive icon -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="2"
-        android:scaleY="2"
-        android:translateX="30"
-        android:translateY="30">
+        android:scaleX="0.066"
+        android:scaleY="0.066"
+        android:translateX="21"
+        android:translateY="24">
         <path
-            android:pathData="M21,12a9,9 0,1 1,-3 -6.7"
-            android:strokeWidth="2"
-            android:strokeColor="@color/launcher_accent"
-            android:strokeLineCap="round"
+            android:pathData="M257.51,742.49C195.423,680.403 157,594.653 157,500C157,310.693 310.693,157 500,157C689.307,157 843,310.693 843,500C843,594.653 804.577,680.403 742.49,742.49"
+            android:strokeWidth="133.33"
+            android:strokeColor="#FFFFFFFF"
             android:strokeLineJoin="round" />
         <path
-            android:pathData="M21,4v5h-5"
-            android:strokeWidth="2"
-            android:strokeColor="@color/launcher_accent"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
+            android:pathData="M385.471,614.529C356.147,585.205 338,544.705 338,500C338,410.59 410.59,338 500,338C589.41,338 662,410.59 662,500C662,544.705 643.853,585.205 614.529,614.529"
+            android:strokeWidth="108.33"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineJoin="bevel" />
     </group>
 </vector>

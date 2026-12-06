@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- tokens.css color-bg (dark theme) and accent-d (sky); only used before Compose draws -->
+    <!-- tokens.css color-bg (dark theme); only used before Compose draws -->
     <color name="window_bg">#1B1C1F</color>
-    <color name="launcher_accent">#3CB6F0</color>
 </resources>

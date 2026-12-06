@@ -39,3 +39,8 @@ assets/design-screenshots/
 
 # macOS
 .DS_Store
+
+# Personal podcast list (contains private feed URLs with tokens)
+assets/podcasts_opml.xml
+assets/*.opml
+assets/podstash-opml-picker.html
