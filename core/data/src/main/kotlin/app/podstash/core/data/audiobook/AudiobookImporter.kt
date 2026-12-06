@@ -125,118 +125,164 @@ class AudiobookImporter(
         val total = audio.sumOf { it.size } + (cover?.size ?: 0)
         if (files.root.apply { mkdirs() }.usableSpace in 1 until total + FREE_SPACE_MARGIN) throw IOException("Not enough storage")
 
-        val staging = File(files.root, ".adding-${UUID.randomUUID()}").apply { mkdirs() }
+        val copier =
+            Copier(File(files.root, ".adding-${UUID.randomUUID()}").apply { mkdirs() }, total, overrides.title ?: folder.name, progress)
         try {
-            var copied = 0L
-            var title = overrides.title ?: folder.name
-
-            fun copy(f: SourceFile): File {
-                val target = File(staging, safeName(f.name))
-                f.open().use { input ->
-                    target.outputStream().use { out ->
-                        val buf = ByteArray(BUFFER)
-                        var lastReport = 0L
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            copied += n
-                            if (copied - lastReport >= REPORT_EVERY_BYTES) {
-                                lastReport = copied
-                                progress(title, copied, total)
-                            }
-                        }
-                    }
-                }
-                return target
-            }
-
             // the first file tells who the book is: stop early (before copying everything) if it was added already
-            progress(title, 0, total)
-            val first = copy(audio.first())
+            copier.report()
+            val first = copier.copy(audio.first())
             val firstTags = probe.tags(first, withPicture = false)
-            title = overrides.title ?: firstTags.album ?: folder.name
-            val author = overrides.author ?: firstTags.artist ?: firstTags.albumArtist ?: ""
-            val id = StableIds.audiobookId(title, author)
-            if (db.podcastDao().get(id) != null) return BookResult.AlreadyAdded(title)
+            val meta = BookMeta.of(overrides, firstTags, folder.name)
+            if (db.podcastDao().get(meta.id) != null) return BookResult.AlreadyAdded(meta.title)
+            copier.title = meta.title
 
-            val copiedAudio = listOf(first) + audio.drop(1).map { coroutineContext.ensureActive().let { _ -> copy(it) } }
-            val copiedCover = cover?.let { copy(it) }
-            progress(title, total, total)
+            val copiedAudio = listOf(first) + audio.drop(1).map { coroutineContext.ensureActive().let { _ -> copier.copy(it) } }
+            val copiedCover = cover?.let { copier.copy(it) }
+            copier.done()
 
             val tags = copiedAudio.associate { it.name to if (it == first) firstTags else probe.tags(it, withPicture = false) }
-            val ordered =
+            val order =
                 Audiobook.chapterOrder(
                     copiedAudio.map {
                         Audiobook.ChapterFile(it.name, tags.getValue(it.name).track, tags.getValue(it.name).disc)
                     },
                 )
-                    .map { cf -> copiedAudio.first { it.name == cf.fileName } }
 
-            val dir = files.bookDir(id)
+            val dir = files.bookDir(meta.id)
             dir.deleteRecursively()
-            if (!staging.renameTo(dir)) throw IOException("Couldn't store the book")
-            val chapterFiles = ordered.map { File(dir, it.name) }
-            val coverFile =
-                copiedCover?.let { File(dir, it.name) }
-                    ?: probe.tags(chapterFiles.first(), withPicture = true).picture?.let { bytes ->
-                        File(dir, if (bytes.isPng()) "cover.png" else "cover.jpg").apply { writeBytes(bytes) }
-                    }
-
-            val now = clock.millis()
-            val book =
-                PodcastEntity(
-                    id = id,
-                    feedUrl = StableIds.audiobookFeedUrl(id),
-                    title = title,
-                    author = author,
-                    artworkUrl = coverFile?.let { Uri.fromFile(it).toString() },
-                    description = overrides.description ?: firstTags.comment ?: "",
-                    autoQueueMode = AutoQueueMode.OFF,
-                    subscribedAt = now,
-                    updatedAt = now,
-                    kind = PodcastKind.AUDIOBOOK,
-                    narrator = overrides.narrator ?: firstTags.composer ?: "",
-                    series = overrides.series,
-                    seriesNumber = overrides.number,
-                    year = overrides.year ?: firstTags.year,
-                )
-            val chapters =
-                chapterFiles.mapIndexed { i, f ->
-                    EpisodeEntity(
-                        id = StableIds.chapterId(id, f.name),
-                        podcastId = id,
-                        guid = f.name,
-                        title = overrides.chapters.getOrNull(i)?.ifEmpty { null } ?: tags.getValue(f.name).title ?: f.nameWithoutExtension,
-                        // chapter order doubles as release order: "older" episodes are earlier chapters
-                        publishedAt = now + i,
-                        durationMs = probe.durationMs(f),
-                        audioUrl = Uri.fromFile(f).toString(),
-                        mimeType = mimeFor(f.extension),
-                        sizeBytes = f.length(),
-                        downloadState = DownloadState.LOCAL,
-                        localPath = f.path,
-                        downloadedBytes = f.length(),
-                        firstSeenAt = now,
-                        updatedAt = now,
-                        chapterNumber = i + 1,
-                    )
-                }
-            db.withTransaction {
-                val existing = db.podcastDao().audiobooks()
-                val at = Audiobook.insertionIndex(existing.map { it.toModel() }, book.toModel())
-                val order = existing.toMutableList().apply { add(at, book) }
-                db.podcastDao().upsert(book)
-                db.episodeDao().insertNew(chapters)
-                order.forEachIndexed { i, p -> db.podcastDao().setSortIndex(p.id, i, now) }
-            }
-            return BookResult.Added(id, title)
+            if (!copier.staging.renameTo(dir)) throw IOException("Couldn't store the book")
+            val chapterFiles = order.map { File(dir, it.fileName) }
+            val coverFile = copiedCover?.let { File(dir, it.name) } ?: embeddedCover(chapterFiles.first(), dir)
+            store(meta, firstTags, overrides, coverFile, chapterFiles, tags)
+            return BookResult.Added(meta.id, meta.title)
         } finally {
-            if (staging.exists()) staging.deleteRecursively()
+            if (copier.staging.exists()) copier.staging.deleteRecursively()
         }
     }
 
-    private fun safeName(name: String) = name.replace('/', '_').replace('\u0000', '_').ifBlank { "file" }
+    /** Copies source files into the staging folder and reports progress about every megabyte. */
+    private class Copier(
+        val staging: File,
+        private val total: Long,
+        var title: String,
+        private val progress: (title: String, copied: Long, total: Long) -> Unit,
+    ) {
+        private var copied = 0L
+        private var lastReport = 0L
+
+        fun report() = progress(title, copied, total)
+
+        fun done() = progress(title, total, total)
+
+        fun copy(f: SourceFile): File {
+            val target = File(staging, safeName(f.name))
+            f.open().use { input -> target.outputStream().use { out -> pump(input, out) } }
+            return target
+        }
+
+        private fun pump(
+            input: java.io.InputStream,
+            out: java.io.OutputStream,
+        ) {
+            val buf = ByteArray(BUFFER)
+            var n = input.read(buf)
+            while (n >= 0) {
+                out.write(buf, 0, n)
+                copied += n
+                if (copied - lastReport >= REPORT_EVERY_BYTES) {
+                    lastReport = copied
+                    report()
+                }
+                n = input.read(buf)
+            }
+        }
+
+        private fun safeName(name: String) = name.replace('/', '_').replace('\u0000', '_').ifBlank { "file" }
+    }
+
+    /** Who the book is: podstash.json wins over the tags of the first chapter, the folder name is the last resort. */
+    private data class BookMeta(
+        val id: String,
+        val title: String,
+        val author: String,
+    ) {
+        companion object {
+            fun of(
+                o: BookOverrides,
+                tags: AudioTags,
+                folderName: String,
+            ): BookMeta {
+                val title = o.title ?: tags.album ?: folderName
+                val author = o.author ?: tags.artist ?: tags.albumArtist ?: ""
+                return BookMeta(StableIds.audiobookId(title, author), title, author)
+            }
+        }
+    }
+
+    private fun embeddedCover(
+        firstChapter: File,
+        dir: File,
+    ): File? =
+        probe.tags(firstChapter, withPicture = true).picture?.let { bytes ->
+            File(dir, if (bytes.isPng()) "cover.png" else "cover.jpg").apply { writeBytes(bytes) }
+        }
+
+    private suspend fun store(
+        meta: BookMeta,
+        firstTags: AudioTags,
+        o: BookOverrides,
+        coverFile: File?,
+        chapterFiles: List<File>,
+        tags: Map<String, AudioTags>,
+    ) {
+        val now = clock.millis()
+        val book =
+            PodcastEntity(
+                id = meta.id,
+                feedUrl = StableIds.audiobookFeedUrl(meta.id),
+                title = meta.title,
+                author = meta.author,
+                artworkUrl = coverFile?.let { Uri.fromFile(it).toString() },
+                description = o.description ?: firstTags.comment ?: "",
+                autoQueueMode = AutoQueueMode.OFF,
+                subscribedAt = now,
+                updatedAt = now,
+                kind = PodcastKind.AUDIOBOOK,
+                narrator = o.narrator ?: firstTags.composer ?: "",
+                series = o.series,
+                seriesNumber = o.number,
+                year = o.year ?: firstTags.year,
+            )
+        val chapters =
+            chapterFiles.mapIndexed { i, f ->
+                EpisodeEntity(
+                    id = StableIds.chapterId(meta.id, f.name),
+                    podcastId = meta.id,
+                    guid = f.name,
+                    title = o.chapters.getOrNull(i)?.ifEmpty { null } ?: tags[f.name]?.title ?: f.nameWithoutExtension,
+                    // chapter order doubles as release order: "older" episodes are earlier chapters
+                    publishedAt = now + i,
+                    durationMs = probe.durationMs(f),
+                    audioUrl = Uri.fromFile(f).toString(),
+                    mimeType = mimeFor(f.extension),
+                    sizeBytes = f.length(),
+                    downloadState = DownloadState.LOCAL,
+                    localPath = f.path,
+                    downloadedBytes = f.length(),
+                    firstSeenAt = now,
+                    updatedAt = now,
+                    chapterNumber = i + 1,
+                )
+            }
+        db.withTransaction {
+            val existing = db.podcastDao().audiobooks()
+            val at = Audiobook.insertionIndex(existing.map { it.toModel() }, book.toModel())
+            val order = existing.toMutableList().apply { add(at, book) }
+            db.podcastDao().upsert(book)
+            db.episodeDao().insertNew(chapters)
+            order.forEachIndexed { i, p -> db.podcastDao().setSortIndex(p.id, i, now) }
+        }
+    }
 
     private fun ByteArray.isPng() = size > 4 && this[0] == 0x89.toByte() && this[1] == 'P'.code.toByte()
 

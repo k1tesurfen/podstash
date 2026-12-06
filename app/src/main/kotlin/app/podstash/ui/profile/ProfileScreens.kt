@@ -73,7 +73,11 @@ class StatsViewModel
         podcasts: PodcastRepository,
     ) : ViewModel() {
         val state =
-            combine(stats.observeDays(), stats.observeImported(), podcasts.observeLibrary().map { it.size }) { days, imported, count ->
+            combine(
+                stats.observeDays(),
+                stats.observeImported(),
+                podcasts.observeLibrary().map { l -> l.count { !it.podcast.isAudiobook } },
+            ) { days, imported, count ->
                 StatsState(StatsSummary.of(days, imported), days.associateBy { it.date }, count, imported)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
     }
@@ -165,6 +169,14 @@ fun StatsContent(
                         color = c.accent,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
+                    // design/AUDIOBOOKS.md: books count in every number; this line shows the split
+                    if (s.audiobookListenedMs >= 60_000) {
+                        PsText(
+                            "of which ${Format.hoursTotal(s.audiobookListenedMs)} audiobooks",
+                            style = PodstashTheme.type.body.copy(fontSize = 18.sp),
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
                     PsText(funFact(s.listenedMs), color = c.textSecondary)
                 }
             }

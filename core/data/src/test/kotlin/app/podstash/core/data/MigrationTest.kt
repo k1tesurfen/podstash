@@ -92,9 +92,8 @@ class MigrationTest {
             close()
         }
         val db = helper.runMigrationsAndValidate(name, 3, true, *PodstashDatabase.MIGRATIONS)
-        db.query(
-            "SELECT title, author, kind, narrator, series, seriesNumber, year, speed, trimSilence, lastRefreshError, sortIndex FROM podcast",
-        )
+        val columns = "title, author, kind, narrator, series, seriesNumber, year, speed, trimSilence, lastRefreshError, sortIndex"
+        db.query("SELECT $columns FROM podcast")
             .use { c ->
                 assertThat(c.moveToFirst()).isTrue()
                 assertThat(c.getString(0)).isEqualTo("Show")

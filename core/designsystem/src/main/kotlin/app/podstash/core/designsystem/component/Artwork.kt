@@ -6,10 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -108,7 +112,10 @@ fun Artwork(
 
 private fun Float.norm() = ((this % 360f) + 360f) % 360f
 
-/** `.tile`: library grid cell = artwork + unplayed badge. */
+/**
+ * `.tile`: library grid cell = artwork + unplayed badge. Audiobook tiles instead show a thin [bookProgress] bar along
+ * the bottom while listening and a check badge when [finished] (design/AUDIOBOOKS.md → Tile).
+ */
 @Composable
 fun CoverTile(
     title: String,
@@ -119,18 +126,51 @@ fun CoverTile(
     unplayed: Int = 0,
     showBadge: Boolean = true,
     titleSize: TextUnit = 11.sp,
+    bookProgress: Float? = null,
+    finished: Boolean = false,
 ) {
     Box(modifier) {
-        Artwork(
-            title = title,
-            hue = hue,
-            imageUrl = imageUrl,
-            titleSize = titleSize,
-            modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-        )
-        if (showBadge && unplayed > 0) {
-            CountBadge(unplayed, Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp))
+        // the progress bar follows the rounded corners; podcast tiles keep their single clip
+        Box(if (bookProgress != null) Modifier.clip(RoundedCornerShape(Radius.art)) else Modifier) {
+            Artwork(
+                title = title,
+                hue = hue,
+                imageUrl = imageUrl,
+                titleSize = titleSize,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+            )
+            if (bookProgress != null && !finished) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(Color.Black.copy(alpha = 0.45f)),
+                ) {
+                    ProgressLine(bookProgress.coerceAtLeast(0.02f), PodstashTheme.colors.accent, Modifier.height(4.dp))
+                }
+            }
         }
+        when {
+            finished -> CheckBadge(Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp))
+            showBadge && unplayed > 0 -> CountBadge(unplayed, Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp))
+        }
+    }
+}
+
+/** A finished audiobook: accent circle with a check, same ring and size as [CountBadge]. */
+@Composable
+fun CheckBadge(modifier: Modifier = Modifier) {
+    val c = PodstashTheme.colors
+    Box(
+        modifier
+            .background(c.bg, CircleShape)
+            .padding(3.dp)
+            .background(c.accent, CircleShape)
+            .size(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(PsIcon.Check, size = 16.dp, tint = c.textOnAccent)
     }
 }
 

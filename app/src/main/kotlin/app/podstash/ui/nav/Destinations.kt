@@ -58,7 +58,7 @@ sealed interface Destination : NavKey {
 }
 
 /** Settings subpages. */
-enum class SettingsPage { GENERAL, APPEARANCE, STORAGE, AUTO_DOWNLOAD, AUTO_QUEUE, OPML, ABOUT }
+enum class SettingsPage { GENERAL, APPEARANCE, STORAGE, AUTO_DOWNLOAD, AUTO_QUEUE, AUDIOBOOKS, OPML, ABOUT }
 
 @Serializable data class SettingsPageDest(
     val page: SettingsPage,

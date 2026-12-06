@@ -52,7 +52,8 @@ internal fun PodcastEffectsContent(
 ) {
     val c = PodstashTheme.colors
     val custom = podcast.overrides.hasCustomEffects
-    val e = SettingsPrecedence.resolve(settings.playback, podcast)
+    val e = SettingsPrecedence.resolve(settings.defaultsFor(podcast), podcast)
+    val book = podcast.isAudiobook
 
     fun edit(transform: (app.podstash.core.model.PlaybackOverrides) -> app.podstash.core.model.PlaybackOverrides) =
         update { it.copy(overrides = transform(it.overrides)) }
@@ -60,10 +61,15 @@ internal fun PodcastEffectsContent(
     SettingsPageScaffold("Playback effects", onBack) {
         SettingsGroup {
             ToggleRow(
-                "Custom for this podcast",
+                if (book) "Custom for this book" else "Custom for this podcast",
                 custom,
                 setCustom,
-                description = if (custom) "These effects apply only to ${podcast.title}" else "Uses the effects for all podcasts",
+                description =
+                    when {
+                        custom -> "These effects apply only to ${podcast.title}"
+                        book -> "Uses the effects for all audiobooks"
+                        else -> "Uses the effects for all podcasts"
+                    },
             )
         }
         if (custom) {
@@ -115,10 +121,10 @@ internal fun PodcastEffectsContent(
                     e.trimSilence.name.lowercase().let { if (it == "max") "mad max" else it }
                 }
             Footnote(
-                "All podcasts: speed ${Format.speedShort(
+                (if (book) "All audiobooks" else "All podcasts") + ": speed ${Format.speedShort(
                     e.speed,
                 )}, trim silence $trim, volume boost ${if (e.volumeBoost) "on" else "off"}. " +
-                    "Change these from the player's effects sheet.",
+                    if (book) "Change these in Settings → Audiobooks." else "Change these from the player's effects sheet.",
                 Modifier.padding(top = 16.dp),
             )
         }

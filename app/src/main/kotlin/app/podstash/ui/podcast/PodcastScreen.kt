@@ -84,6 +84,12 @@ fun PodcastScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val toast = LocalToaster.current
     val sheets = LocalSheetHost.current
+    if (state.podcast?.isAudiobook == true) {
+        AudiobookContent(state, onBack, onOpenSettings, onPlay) { e ->
+            sheets.show(e.title) { dismiss -> ChapterSheet(e, vm, onPlay, dismiss) }
+        }
+        return
+    }
     PodcastContent(
         state = state,
         onBack = onBack,
@@ -207,35 +213,7 @@ private fun Hero(
 ) {
     val c = PodstashTheme.colors
     Box(Modifier.fillMaxWidth()) {
-        // .hero::before: two blurred radial blobs tinted from the artwork
-        val (glowA, glowB) = c.heroGlow(hue)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                // .hero::before is absolutely positioned (inset -40px top, 420px tall): it must not take layout space
-                .layout { measurable, constraints ->
-                    val h = 420.dp.roundToPx()
-                    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
-                    layout(placeable.width, 0) { placeable.place(0, -40.dp.roundToPx()) }
-                }
-                .blur(10.dp)
-                .drawBehind {
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(glowA, Color.Transparent),
-                            Offset(size.width * 0.3f, size.height * 0.3f),
-                            size.width * 0.7f,
-                        ),
-                    )
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(glowB, Color.Transparent),
-                            Offset(size.width * 0.8f, size.height * 0.2f),
-                            size.width * 0.6f,
-                        ),
-                    )
-                },
-        )
+        HeroGlow(hue)
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -281,6 +259,40 @@ private fun Hero(
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/** `.hero::before`: two blurred radial blobs tinted from the artwork, behind the hero (podcast and book page). */
+@Composable
+internal fun HeroGlow(hue: Float) {
+    val c = PodstashTheme.colors
+    val (glowA, glowB) = c.heroGlow(hue)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            // .hero::before is absolutely positioned (inset -40px top, 420px tall): it must not take layout space
+            .layout { measurable, constraints ->
+                val h = 420.dp.roundToPx()
+                val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                layout(placeable.width, 0) { placeable.place(0, -40.dp.roundToPx()) }
+            }
+            .blur(10.dp)
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(glowA, Color.Transparent),
+                        Offset(size.width * 0.3f, size.height * 0.3f),
+                        size.width * 0.7f,
+                    ),
+                )
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(glowB, Color.Transparent),
+                        Offset(size.width * 0.8f, size.height * 0.2f),
+                        size.width * 0.6f,
+                    ),
+                )
+            },
+    )
 }
 
 @Composable

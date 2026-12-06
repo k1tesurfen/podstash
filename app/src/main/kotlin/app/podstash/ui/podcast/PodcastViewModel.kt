@@ -6,6 +6,8 @@ import androidx.media3.common.util.UnstableApi
 import app.podstash.core.data.repository.EpisodeRepository
 import app.podstash.core.data.repository.PodcastRepository
 import app.podstash.core.data.repository.QueueRepository
+import app.podstash.core.model.Audiobook
+import app.podstash.core.model.BookProgress
 import app.podstash.core.model.Episode
 import app.podstash.core.model.Podcast
 import app.podstash.core.playback.PlaybackEngine
@@ -35,6 +37,11 @@ data class PodcastState(
     val selection: Set<String> = emptySet(),
     val detailsExpanded: Boolean = true,
     val nextEpisodeHint: String? = null,
+    // audiobooks (design/AUDIOBOOKS.md): every chapter in book order, played ones dimmed
+    val chapters: List<Episode> = emptyList(),
+    val book: BookProgress? = null,
+    val continueChapter: Episode? = null,
+    val playingId: String? = null,
 ) {
     val selecting: Boolean get() = selection.isNotEmpty()
 }
@@ -67,7 +74,11 @@ class PodcastViewModel
                     episodes = all,
                     visible = all.filter { (u.showPlayed || !it.isPlayed) && (q.isEmpty() || it.title.lowercase().contains(q)) },
                     playedCount = all.count { it.isPlayed },
-                    nextEpisodeHint = nextEpisodeHint(eps),
+                    nextEpisodeHint = if (p?.isAudiobook == true) null else nextEpisodeHint(eps),
+                    chapters = if (p?.isAudiobook == true) Audiobook.ordered(eps) else emptyList(),
+                    book = if (p?.isAudiobook == true) Audiobook.progress(eps) else null,
+                    continueChapter = if (p?.isAudiobook == true) Audiobook.continueChapter(eps) else null,
+                    playingId = playingId,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PodcastState())
 

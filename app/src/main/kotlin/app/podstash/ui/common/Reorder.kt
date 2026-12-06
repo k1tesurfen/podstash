@@ -53,43 +53,49 @@ class ListReorderState(
     }
 }
 
-/** Drag-and-drop for the library grid (sort = Drag & drop): long-press a tile, move it, drop. */
+/**
+ * Drag-and-drop for the library grid (sort = Drag & drop): long-press a tile, move it, drop. Works on item keys, so
+ * headers and sections in the same grid don't shift anything; a tile only swaps with tiles [canSwap] allows
+ * (the podcasts and the audiobooks are reordered separately).
+ */
 @Stable
 class GridReorderState(
     private val grid: LazyGridState,
-    private val onMove: (from: Int, to: Int) -> Unit,
+    private val onMove: (fromKey: Any, toKey: Any) -> Unit,
     private val onDrop: () -> Unit,
 ) {
-    var draggingIndex by mutableStateOf<Int?>(null)
+    var draggingKey by mutableStateOf<Any?>(null)
         private set
     var offset by mutableStateOf(Offset.Zero)
         private set
 
-    fun start(index: Int) {
-        draggingIndex = index
+    fun start(key: Any) {
+        draggingKey = key
         offset = Offset.Zero
     }
 
-    fun drag(delta: Offset) {
-        val index = draggingIndex ?: return
+    fun drag(
+        delta: Offset,
+        canSwap: (Any) -> Boolean,
+    ) {
+        val key = draggingKey ?: return
         offset += delta
         val items = grid.layoutInfo.visibleItemsInfo
-        val current = items.firstOrNull { it.index == index } ?: return
+        val current = items.firstOrNull { it.key == key } ?: return
         val cx = current.offset.x + offset.x + current.size.width / 2
         val cy = current.offset.y + offset.y + current.size.height / 2
         val target =
             items.firstOrNull {
-                it.index != index && cx.toInt() in it.offset.x..(it.offset.x + it.size.width) &&
+                it.key != key && canSwap(it.key) && cx.toInt() in it.offset.x..(it.offset.x + it.size.width) &&
                     cy.toInt() in it.offset.y..(it.offset.y + it.size.height)
             } ?: return
-        onMove(index, target.index)
+        onMove(key, target.key)
         offset += Offset((current.offset.x - target.offset.x).toFloat(), (current.offset.y - target.offset.y).toFloat())
-        draggingIndex = target.index
     }
 
     fun end() {
-        if (draggingIndex != null) onDrop()
-        draggingIndex = null
+        if (draggingKey != null) onDrop()
+        draggingKey = null
         offset = Offset.Zero
     }
 }

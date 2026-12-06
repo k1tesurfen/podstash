@@ -37,6 +37,7 @@ class AppViewModel
         private val episodes: EpisodeRepository,
         queue: QueueRepository,
         stats: StatsRepository,
+        audiobookImport: app.podstash.ui.discover.AudiobookImportRunner,
     ) : ViewModel() {
         val settings: StateFlow<GlobalSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, GlobalSettings())
         val nowPlaying: StateFlow<NowPlaying> = engine.state
@@ -55,12 +56,14 @@ class AppViewModel
         val openPlayer = _openPlayer.receiveAsFlow()
 
         init {
+            viewModelScope.launch { audiobookImport.results.collect { toast(it) } }
             viewModelScope.launch {
                 engine.events.collect { e ->
                     when (e) {
                         is PlaybackEvent.Finished -> {
                             toast(
                                 when {
+                                    e.nextChapter -> "Chapter finished · next chapter"
                                     e.next == null -> "Finished · marked played"
                                     e.autoplay -> "Finished · autoplay from same podcast"
                                     else -> "Finished · playing next"
@@ -125,7 +128,7 @@ class AppViewModel
 
         fun setSleepEndOfEpisode() {
             engine.setSleepEndOfEpisode()
-            toast("Sleep timer: end of episode")
+            toast(if (nowPlaying.value.isAudiobook) "Sleep timer: end of chapter" else "Sleep timer: end of episode")
         }
 
         fun sleepOff() {
@@ -137,8 +140,9 @@ class AppViewModel
 
         fun setEffectsScope(thisPodcast: Boolean) =
             viewModelScope.launch {
-                val id = nowPlaying.value.podcast?.id ?: return@launch
-                val defaults = settings.value.playback
+                val podcast = nowPlaying.value.podcast ?: return@launch
+                val id = podcast.id
+                val defaults = settings.value.defaultsFor(podcast)
                 podcasts.update(id) { it.copy(overrides = SettingsPrecedence.withEffectsScope(it.overrides, defaults, thisPodcast)) }
             }
 
@@ -150,7 +154,8 @@ class AppViewModel
             if (podcast != null && podcast.overrides.hasCustomEffects) {
                 podcasts.update(podcast.id) { it.copy(overrides = onPodcast(it.overrides)) }
             } else {
-                settingsRepo.update { it.copy(playback = onDefaults(it.playback)) }
+                // audiobooks edit Settings → Audiobooks, podcasts the podcast defaults
+                settingsRepo.update { it.withDefaultsFor(podcast, onDefaults) }
             }
         }
 

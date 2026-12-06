@@ -345,6 +345,14 @@ private fun CoverTiles() {
                 .forEach { (t, h, n) -> CoverTile(t, h, {}, unplayed = n, titleSize = 14.sp, modifier = Modifier.weight(1f)) }
         }
     }
+    Specimen("Audiobooks: not started, listening, finished") {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CoverTile("Book One", 30f, {}, modifier = Modifier.weight(1f))
+            CoverTile("Book Two", 120f, {}, bookProgress = 0.35f, modifier = Modifier.weight(1f))
+            CoverTile("Book Three", 260f, {}, bookProgress = 1f, finished = true, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable

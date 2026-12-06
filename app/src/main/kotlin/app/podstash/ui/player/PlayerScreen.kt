@@ -205,14 +205,21 @@ fun PlayerScreen(
                             PsIcon.Sleep,
                             "Sleep timer",
                             {
-                                sheets.show(sleepTitle(now.sleepTimer), SheetStyle.Tinted) { dismiss ->
-                                    SleepSheet(nowState.value.sleepTimer, actions, dismiss)
+                                sheets.show(sleepTitle(now.sleepTimer, now.isAudiobook), SheetStyle.Tinted) { dismiss ->
+                                    SleepSheet(
+                                        nowState.value.sleepTimer,
+                                        actions,
+                                        audiobook = nowState.value.isAudiobook,
+                                        dismiss = dismiss,
+                                    )
                                 }
                             },
                             tint = if (now.sleepTimer !is SleepTimer.Off) c.toggle else c.textSecondary,
                         )
                         IconButton(PsIcon.More, "More", {
-                            sheets.show("Episode", SheetStyle.Tinted) { dismiss -> PlayerMenu(actions, dismiss) }
+                            sheets.show(if (now.isAudiobook) "Chapter" else "Episode", SheetStyle.Tinted) { dismiss ->
+                                PlayerMenu(actions, audiobook = now.isAudiobook, dismiss = dismiss)
+                            }
                         })
                     }
                 }
@@ -238,12 +245,14 @@ fun PlayerScreen(
     }
 }
 
-private fun sleepTitle(t: SleepTimer) =
-    when (t) {
-        is SleepTimer.Running -> "Sleep timer · ${((t.endsAtMs - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left"
-        SleepTimer.EndOfEpisode -> "Sleep timer · end of episode"
-        else -> "Sleep timer"
-    }
+private fun sleepTitle(
+    t: SleepTimer,
+    audiobook: Boolean,
+) = when (t) {
+    is SleepTimer.Running -> "Sleep timer · ${((t.endsAtMs - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left"
+    SleepTimer.EndOfEpisode -> if (audiobook) "Sleep timer · end of chapter" else "Sleep timer · end of episode"
+    else -> "Sleep timer"
+}
 
 @Composable
 internal fun EffectsSheet(
@@ -255,7 +264,14 @@ internal fun EffectsSheet(
     val thisPodcast = now.podcast?.overrides?.hasCustomEffects == true
     val divider = sheetDivider(SheetStyle.Tinted)
     SegmentedControl(
-        listOf(false to "All podcasts", true to "This podcast"),
+        if (now.isAudiobook) {
+            listOf(false to "All audiobooks", true to "This book")
+        } else {
+            listOf(
+                false to "All podcasts",
+                true to "This podcast",
+            )
+        },
         thisPodcast,
         actions::effectsScope,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -312,6 +328,7 @@ internal fun EffectsSheet(
 internal fun SleepSheet(
     timer: SleepTimer,
     actions: PlayerActions,
+    audiobook: Boolean = false,
     dismiss: () -> Unit,
 ) {
     val divider = sheetDivider(SheetStyle.Tinted)
@@ -321,7 +338,8 @@ internal fun SleepSheet(
             dismiss()
         }, divider = divider, compact = true)
     }
-    MenuRow(PsIcon.Sleep, "End of episode", {
+    // while a book plays, "end of episode" is the end of the chapter (design/AUDIOBOOKS.md)
+    MenuRow(PsIcon.Sleep, if (audiobook) "End of chapter" else "End of episode", {
         actions.sleepEndOfEpisode()
         dismiss()
     }, divider = divider, compact = true)
@@ -336,10 +354,11 @@ internal fun SleepSheet(
 @Composable
 internal fun PlayerMenu(
     actions: PlayerActions,
+    audiobook: Boolean = false,
     dismiss: () -> Unit,
 ) {
     val divider = sheetDivider(SheetStyle.Tinted)
-    MenuRow(PsIcon.ChevronRight, "Go to podcast", {
+    MenuRow(PsIcon.ChevronRight, if (audiobook) "Go to book" else "Go to podcast", {
         dismiss()
         actions.goToPodcast()
     }, divider = divider, compact = true)
@@ -347,8 +366,11 @@ internal fun PlayerMenu(
         dismiss()
         actions.markPlayed()
     }, divider = divider, compact = true)
-    MenuRow(PsIcon.Close, "Remove download", {
-        dismiss()
-        actions.removeDownload()
-    }, divider = divider, compact = true)
+    // chapters stay on the phone until the book is removed
+    if (!audiobook) {
+        MenuRow(PsIcon.Close, "Remove download", {
+            dismiss()
+            actions.removeDownload()
+        }, divider = divider, compact = true)
+    }
 }

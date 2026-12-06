@@ -154,4 +154,74 @@ object ScreenFixtures {
                 }
             StatsState(StatsSummary.of(days), days.associateBy { it.date }, podcasts.size)
         }
+
+    // ---- audiobooks (made up)
+
+    private val bookTitles =
+        listOf(
+            Triple("The Lighthouse Keeper", "Harbour Tales", 1.0),
+            Triple("Storm over Saltmarsh", "Harbour Tales", 2.0),
+            Triple("The Last Ferry", "Harbour Tales", 3.0),
+            Triple("A Field Guide to Clouds", null, null),
+        )
+
+    val books: List<Podcast> =
+        bookTitles.mapIndexed { i, (title, series, n) ->
+            Podcast(
+                id = "b$i",
+                feedUrl = "podstash-audiobook:b$i",
+                title = title,
+                author = "Jane Example",
+                narrator = "Sam Reader",
+                description = "$title: a placeholder blurb about the book. Where it starts, who's in it and why it's worth the time.",
+                artHue = listOf(28f, 200f, 260f, 150f)[i],
+                kind = app.podstash.core.model.PodcastKind.AUDIOBOOK,
+                series = series,
+                seriesNumber = n,
+                year = 2003 + i,
+                sortIndex = i,
+            )
+        }
+
+    fun chapters(
+        bookId: String = "b0",
+        played: Int = 3,
+        positionInNext: Long = 640_000,
+    ): List<Episode> =
+        (1..13).map { n ->
+            Episode(
+                id = "$bookId-c$n",
+                podcastId = bookId,
+                guid = "$n.mp3",
+                title = "Chapter %02d".format(n),
+                publishedAt = now.plusMillis(n.toLong()),
+                durationMs = 1_100_000L + (n * 97_000L) % 600_000L,
+                audioUrl = "file:///books/$bookId/$n.mp3",
+                playState =
+                    if (n <=
+                        played
+                    ) {
+                        PlayState.PLAYED
+                    } else if (n == played + 1 && positionInNext > 0) {
+                        PlayState.IN_PROGRESS
+                    } else {
+                        PlayState.NEW
+                    },
+                positionMs = if (n == played + 1) positionInNext else 0,
+                downloadState = DownloadState.LOCAL,
+                localPath = "/books/$bookId/$n.mp3",
+                chapterNumber = n,
+            )
+        }
+
+    val bookLibrary: List<LibraryItem> =
+        books.mapIndexed { i, b ->
+            val ch =
+                when (i) {
+                    0 -> chapters(b.id, played = 13, positionInNext = 0)
+                    1 -> chapters(b.id, played = 3)
+                    else -> chapters(b.id, played = 0, positionInNext = 0)
+                }
+            LibraryItem(b, ch.count { !it.isPlayed }, now, app.podstash.core.model.Audiobook.progress(ch))
+        }
 }

@@ -29,6 +29,8 @@ data class SettingsState(
     val podcasts: List<LibraryItem> = emptyList(),
     val downloadedCount: Int = 0,
     val downloadedBytes: Long = 0,
+    val audiobookCount: Int = 0,
+    val audiobookBytes: Long = 0,
 )
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -48,7 +50,11 @@ class SettingsViewModel
                 podcasts.observeLibrary(),
                 episodes.observeDownloadedCount(),
                 episodes.observeDownloadedBytes(),
-            ) { s, p, n, b -> SettingsState(s, p, n, b) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
+                episodes.observeAudiobookBytes(),
+            ) { s, all, n, b, books ->
+                val (audiobooks, feeds) = all.partition { it.podcast.isAudiobook }
+                SettingsState(s, feeds, n, b, audiobookCount = audiobooks.size, audiobookBytes = books)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
 
         fun update(transform: (GlobalSettings) -> GlobalSettings) =
             viewModelScope.launch {
@@ -125,7 +131,7 @@ class PodcastSettingsViewModel
         /** "Custom for this podcast": copies the global effects in, or drops the podcast's own effects. */
         fun setCustomEffects(on: Boolean) =
             viewModelScope.launch {
-                val defaults = settings.value.playback
+                val defaults = settings.value.defaultsFor(podcast.value)
                 podcasts.update(podcastId) { it.copy(overrides = SettingsPrecedence.withEffectsScope(it.overrides, defaults, on)) }
             }
 

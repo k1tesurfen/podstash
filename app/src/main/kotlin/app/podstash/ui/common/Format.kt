@@ -23,6 +23,17 @@ object Format {
         return if (s >= 3600) "${s / 3600}h ${((s % 3600) / 60.0).roundToLong()}m" else "${(s / 60.0).roundToLong()}m"
     }
 
+    /** Book progress: "2 h 40 m", "40 m". */
+    fun hoursMinutes(ms: Long): String {
+        val totalMin = ((ms.coerceAtLeast(0)) / 60_000.0).roundToLong()
+        val h = totalMin / 60
+        val m = totalMin % 60
+        return if (h > 0) "$h h $m m" else "$m m"
+    }
+
+    /** Series number without a needless ".0": 1.0 → "1", 2.5 → "2.5". */
+    fun number(n: Double): String = if (n % 1.0 == 0.0) n.toLong().toString() else n.toString()
+
     /** "6 DEC 2026" (episode list overline). */
     fun date(
         instant: Instant,
@@ -46,6 +57,12 @@ object Format {
             hours > 0 -> "${plural(hours, "hour")} ${plural(mins, "minute")}"
             else -> plural(mins, "minute")
         }
+    }
+
+    /** Stats audiobook split: "31 hours", "1 hour", "45 minutes" (never days). */
+    fun hoursTotal(ms: Long): String {
+        val totalMin = ms.coerceAtLeast(0) / 60_000
+        return if (totalMin >= 60) plural(totalMin / 60, "hour") else plural(totalMin, "minute")
     }
 
     /** Stat cards: "7d 2h", "3h 12m", "12m". */

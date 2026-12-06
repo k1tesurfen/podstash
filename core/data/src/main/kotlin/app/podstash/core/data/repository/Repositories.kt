@@ -110,6 +110,8 @@ class EpisodeRepository
 
         fun observeDownloadedBytes(): Flow<Long> = dao.observeDownloadedBytes()
 
+        fun observeAudiobookBytes(): Flow<Long> = dao.observeLocalBytes()
+
         fun observeDownloadedCount(): Flow<Int> = dao.observeDownloaded().map { it.size }
 
         fun observeDownloadedItems(): Flow<List<EpisodeItem>> = dao.observeDownloadedWithPodcast().map { r -> r.map { it.toModel() } }

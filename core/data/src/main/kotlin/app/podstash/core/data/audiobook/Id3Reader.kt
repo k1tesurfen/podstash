@@ -48,19 +48,23 @@ object Id3Reader {
     ): AudioTags {
         val data = DataInputStream(input)
         val header = ByteArray(10)
-        if (!readFully(data, header) || header[0] != 'I'.code.toByte() || header[1] != 'D'.code.toByte() ||
-            header[2] != '3'.code.toByte()
-        ) {
-            return AudioTags()
-        }
-        val major = header[3].toInt()
-        if (major !in 2..4) return AudioTags()
-        val flags = header[5].toInt()
+        if (!readFully(data, header) || !isId3v2(header)) return AudioTags()
         val size = syncsafe(header, 6)
-        if (size <= 0 || size > MAX_TAG_BYTES) return AudioTags()
-        var tag = ByteArray(size)
-        if (!readFully(data, tag)) return AudioTags()
-        if (major < 4 && flags and 0x80 != 0) tag = unsynchronise(tag)
+        if (size !in 1..MAX_TAG_BYTES) return AudioTags()
+        val tag = ByteArray(size)
+        return if (readFully(data, tag)) parseTag(header[3].toInt(), header[5].toInt(), tag, withPicture) else AudioTags()
+    }
+
+    private fun isId3v2(header: ByteArray): Boolean =
+        header[0] == 'I'.code.toByte() && header[1] == 'D'.code.toByte() && header[2] == '3'.code.toByte() && header[3].toInt() in 2..4
+
+    private fun parseTag(
+        major: Int,
+        flags: Int,
+        raw: ByteArray,
+        withPicture: Boolean,
+    ): AudioTags {
+        val tag = if (major < 4 && flags and 0x80 != 0) unsynchronise(raw) else raw
         var pos = 0
         if (flags and 0x40 != 0 && major >= 3) {
             pos =

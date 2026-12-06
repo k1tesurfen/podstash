@@ -64,6 +64,7 @@ enum class PsIcon(
     Palette(R.drawable.ps_ic_palette),
     List(R.drawable.ps_ic_list),
     Trash(R.drawable.ps_ic_trash),
+    Book(R.drawable.ps_ic_book),
 }
 
 @Composable

@@ -155,6 +155,58 @@ abstract class ScreenScreenshotTest(
             LibraryContent(LibraryState(emptyList(), loaded = true), false, {}, {}, {}, {}, {})
         }
 
+    @Test fun libraryWithAudiobooks() =
+        snap("screen_library_audiobooks", Tab.LIBRARY) {
+            LibraryContent(LibraryState(f.library.take(8), f.bookLibrary, loaded = true), false, {}, {}, {}, {}, {})
+        }
+
+    private fun bookState(
+        played: Int,
+        position: Long = 0,
+    ): PodcastState {
+        val ch = f.chapters("b1", played, position)
+        return PodcastState(
+            podcast = f.books[1],
+            episodes = ch,
+            chapters = ch,
+            book = app.podstash.core.model.Audiobook.progress(ch),
+            continueChapter = app.podstash.core.model.Audiobook.continueChapter(ch),
+        )
+    }
+
+    @Test fun audiobook() =
+        snap("screen_audiobook", Tab.LIBRARY) { app.podstash.ui.podcast.AudiobookContent(bookState(3, 640_000), {}, {}, {}, {}) }
+
+    @Test fun audiobookNotStarted() =
+        snap("screen_audiobook_new", Tab.LIBRARY) { app.podstash.ui.podcast.AudiobookContent(bookState(0), {}, {}, {}, {}) }
+
+    @Test fun audiobookFinished() =
+        snap("screen_audiobook_finished", Tab.LIBRARY) { app.podstash.ui.podcast.AudiobookContent(bookState(13), {}, {}, {}, {}) }
+
+    @Test fun audiobookSettings() =
+        snap("screen_audiobook_settings") {
+            app.podstash.ui.settings.AudiobookSettingsContent(f.books[1], settings, {}, {}, {}, {})
+        }
+
+    @Test fun audiobookEffects() =
+        snap("screen_audiobook_effects") {
+            app.podstash.ui.settings.PodcastEffectsContent(f.books[1], settings, {}, {}, {})
+        }
+
+    @Test fun settingsAudiobooks() =
+        snap("screen_settings_audiobooks", Tab.PROFILE) { app.podstash.ui.settings.AudiobooksPage(settings, {}, {}) }
+
+    @Test fun sleepTimerChapter() =
+        snap("sheet_sleep_chapter") {
+            Box(Modifier.fillMaxSize()) {
+                Player(0L)
+                Box(Modifier.fillMaxSize().background(PodstashTheme.colors.scrim))
+                SheetPanel(Modifier.align(Alignment.BottomCenter), SheetStyle.Tinted, "Sleep timer") {
+                    SleepSheet(app.podstash.core.model.SleepTimer.Off, NoPlayerActions, audiobook = true) {}
+                }
+            }
+        }
+
     private val podcastState: PodcastState
         get() {
             val eps = f.episodes()
@@ -286,6 +338,18 @@ abstract class ScreenScreenshotTest(
                 },
                 f.today,
             )
+        }
+
+    @Test fun statsWithAudiobooks() =
+        snap("screen_stats_audiobooks", Tab.PROFILE) {
+            val days =
+                f.stats.days.values.map { d -> if (d.date.dayOfMonth % 3 == 0) d.copy(audiobookListenedMs = d.listenedMs / 2) else d }
+            StatsContent(f.stats.copy(summary = app.podstash.core.model.StatsSummary.of(days)), {}, f.today)
+        }
+
+    @Test fun discoverAddingAudiobook() =
+        snap("screen_discover_adding", Tab.DISCOVER) {
+            DiscoverContent(DiscoverState(), "", {}, null, {}, {}, {}, bookProgress = "Adding 2 of 3 · Storm over Saltmarsh · 40 %")
         }
 
     @Test fun downloads() = snap("screen_downloads", Tab.PROFILE) { DownloadsContent(f.queue, {}, {}) }

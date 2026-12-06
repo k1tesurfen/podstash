@@ -155,6 +155,10 @@ interface EpisodeDao {
     @Query("SELECT COALESCE(SUM(downloadedBytes), 0) FROM episode WHERE downloadState = 'DOWNLOADED'")
     fun observeDownloadedBytes(): Flow<Long>
 
+    /** Storage used by audiobook chapters (copied files). */
+    @Query("SELECT COALESCE(SUM(downloadedBytes), 0) FROM episode WHERE downloadState = 'LOCAL'")
+    fun observeLocalBytes(): Flow<Long>
+
     @Query(
         """
         SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtworkUrl, p.artHue AS podcastArtHue

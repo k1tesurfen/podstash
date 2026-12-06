@@ -58,6 +58,7 @@ ICONS = {
     "palette": ("palette", False, 2),
     "list": ("list", False, 2),
     "trash": ("trash-2", False, 2),
+    "book": ("book-open", False, 2),
 }
 
 

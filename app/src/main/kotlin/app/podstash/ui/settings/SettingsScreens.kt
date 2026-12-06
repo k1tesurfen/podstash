@@ -101,6 +101,7 @@ fun SettingsScreen(
         MenuRow(PsIcon.File, "Storage & data use", { onOpen(SettingsPage.STORAGE) }, chevron = true)
         MenuRow(PsIcon.Download, "Auto download", { onOpen(SettingsPage.AUTO_DOWNLOAD) }, chevron = true)
         MenuRow(PsIcon.ListPlus, "Auto add to Up Next", { onOpen(SettingsPage.AUTO_QUEUE) }, chevron = true)
+        MenuRow(PsIcon.Book, "Audiobooks", { onOpen(SettingsPage.AUDIOBOOKS) }, chevron = true)
         MenuRow(PsIcon.Refresh, "Import & export OPML", { onOpen(SettingsPage.OPML) }, chevron = true)
         MenuRow(PsIcon.Info, "About", { onOpen(SettingsPage.ABOUT) }, chevron = true)
     }
@@ -119,6 +120,7 @@ fun SettingsPageScreen(
         SettingsPage.STORAGE -> StoragePage(state, vm::update, vm::deleteAllDownloads, onBack)
         SettingsPage.AUTO_DOWNLOAD -> AutoDownloadPage(state, vm::update, onBack)
         SettingsPage.AUTO_QUEUE -> AutoQueuePage(state, vm::update, vm::cycleAutoQueue, onBack)
+        SettingsPage.AUDIOBOOKS -> AudiobooksPage(state.settings, vm::update, onBack)
         SettingsPage.OPML -> OpmlPage(onBack)
         SettingsPage.ABOUT -> AboutPage(onBack)
     }
@@ -187,6 +189,83 @@ fun GeneralPage(
                 description = "Shake the phone to restart a running or just-expired timer",
             )
         }
+    }
+}
+
+/** Settings → Audiobooks: separate playback defaults for books, starting gentle (design/AUDIOBOOKS.md). */
+@Composable
+internal fun AudiobooksPage(
+    s: GlobalSettings,
+    update: ((GlobalSettings) -> GlobalSettings) -> Unit,
+    onBack: () -> Unit,
+) {
+    val c = PodstashTheme.colors
+    val b = s.audiobookPlayback
+
+    fun edit(transform: (app.podstash.core.model.PlaybackDefaults) -> app.podstash.core.model.PlaybackDefaults) =
+        update { it.copy(audiobookPlayback = transform(it.audiobookPlayback)) }
+    SettingsPageScaffold("Audiobooks", onBack) {
+        SettingsGroup(title = "Playback effects") {
+            SettingsRow(
+                "Speed",
+                leading = { Icon(PsIcon.Gauge, tint = c.textSecondary) },
+                trailing = {
+                    app.podstash.core.designsystem.component.Stepper(
+                        onDecrement = { edit { it.copy(speed = SettingsPrecedence.clampSpeed(b.speed - 0.1f)) } },
+                        onIncrement = { edit { it.copy(speed = SettingsPrecedence.clampSpeed(b.speed + 0.1f)) } },
+                        value = Format.speed(b.speed),
+                        decrementEnabled = b.speed > SettingsPrecedence.MIN_SPEED,
+                        incrementEnabled = b.speed < SettingsPrecedence.MAX_SPEED,
+                    )
+                },
+            )
+            val trimOn = b.trimSilence != TrimSilence.OFF
+            SettingsRow(
+                "Trim silence",
+                onClick = { edit { it.copy(trimSilence = if (trimOn) TrimSilence.OFF else TrimSilence.MILD) } },
+                leading = { Icon(PsIcon.Scissors, tint = c.textSecondary) },
+                trailing = { app.podstash.core.designsystem.component.Toggle(trimOn, null) },
+            )
+            if (trimOn) {
+                SegmentRow(
+                    "Trim level",
+                    listOf(TrimSilence.MILD to "Mild", TrimSilence.MEDIUM to "Medium", TrimSilence.MAX to "Mad Max"),
+                    b.trimSilence,
+                    { level -> edit { it.copy(trimSilence = level) } },
+                    modifier = Modifier.padding(start = 40.dp),
+                )
+            }
+            SettingsRow(
+                "Volume boost",
+                description = "Voices sound louder",
+                onClick = { edit { it.copy(volumeBoost = !b.volumeBoost) } },
+                leading = { Icon(PsIcon.Volume, tint = c.textSecondary) },
+                trailing = { app.podstash.core.designsystem.component.Toggle(b.volumeBoost, null) },
+            )
+        }
+        SettingsGroup(title = "Skip") {
+            StepperRow(
+                "Skip back",
+                Format.seconds(b.skipBackSec),
+                { edit { it.copy(skipBackSec = SettingsPrecedence.clampSkip(b.skipBackSec - 5)) } },
+                { edit { it.copy(skipBackSec = SettingsPrecedence.clampSkip(b.skipBackSec + 5)) } },
+                decrementEnabled = b.skipBackSec > SettingsPrecedence.MIN_SKIP_SEC,
+                incrementEnabled = b.skipBackSec < SettingsPrecedence.MAX_SKIP_SEC,
+            )
+            StepperRow(
+                "Skip forward",
+                Format.seconds(b.skipForwardSec),
+                { edit { it.copy(skipForwardSec = SettingsPrecedence.clampSkip(b.skipForwardSec - 5)) } },
+                { edit { it.copy(skipForwardSec = SettingsPrecedence.clampSkip(b.skipForwardSec + 5)) } },
+                decrementEnabled = b.skipForwardSec > SettingsPrecedence.MIN_SKIP_SEC,
+                incrementEnabled = b.skipForwardSec < SettingsPrecedence.MAX_SKIP_SEC,
+            )
+        }
+        Footnote(
+            "These apply to every audiobook, separately from the podcast defaults. A book can have its own effects and skip " +
+                "intervals on its settings page.",
+            Modifier.padding(top = 16.dp),
+        )
     }
 }
 
@@ -351,6 +430,15 @@ internal fun StoragePage(
     SettingsPageScaffold("Storage & data use", onBack) {
         SettingsGroup(title = "Usage") {
             ValueRow("Downloaded episodes", "${state.downloadedCount} episodes · ${Format.bytes(state.downloadedBytes)}")
+            if (state.audiobookCount > 0) {
+                ValueRow(
+                    "Audiobooks",
+                    "${state.audiobookCount} ${if (state.audiobookCount == 1) "book" else "books"} · ${Format.bytes(
+                        state.audiobookBytes,
+                    )}" +
+                        " · remove a book on its settings page",
+                )
+            }
             SettingsRow(
                 "Delete all downloads",
                 description = "Episodes stay unplayed and download again on demand",
@@ -577,7 +665,130 @@ fun PodcastSettingsScreen(
     val p by vm.podcast.collectAsStateWithLifecycle()
     val s by vm.settings.collectAsStateWithLifecycle()
     val podcast = p ?: return
+    if (podcast.isAudiobook) {
+        AudiobookSettingsContent(podcast, s, vm::update, { done -> vm.unfollow(done) }, onBack, onUnfollowed, onOpenEffects)
+        return
+    }
     PodcastSettingsContent(podcast, s, vm::update, vm::setCutoff, { done -> vm.unfollow(done) }, onBack, onUnfollowed, onOpenEffects)
+}
+
+/** Book settings (design/AUDIOBOOKS.md): edit title / author / narrator, playback overrides, Remove audiobook. */
+@Composable
+internal fun AudiobookSettingsContent(
+    book: app.podstash.core.model.Podcast,
+    s: GlobalSettings,
+    update: ((app.podstash.core.model.Podcast) -> app.podstash.core.model.Podcast) -> Unit,
+    remove: (onDone: () -> Unit) -> Unit,
+    onBack: () -> Unit,
+    onRemoved: () -> Unit,
+    onOpenEffects: () -> Unit = {},
+) {
+    val sheets = LocalSheetHost.current
+    val toast = LocalToaster.current
+    val c = PodstashTheme.colors
+    val defaults = s.audiobookPlayback
+    val e = SettingsPrecedence.resolve(defaults, book)
+    val o = book.overrides
+    SettingsPageScaffold(book.title, onBack) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Artwork(
+                book.title,
+                book.artHue ?: 210f,
+                imageUrl = book.artworkUrl,
+                cornerRadius = Radius.artSm,
+                showTitle = false,
+                modifier = Modifier.width(56.dp),
+            )
+            Column {
+                PsText(book.title, style = PodstashTheme.type.headline)
+                PsText(book.author, style = PodstashTheme.type.label, color = c.textSecondary)
+            }
+        }
+        SettingsGroup(title = "Book") {
+            @Composable
+            fun edit(
+                label: String,
+                value: String,
+                set: (app.podstash.core.model.Podcast, String) -> app.podstash.core.model.Podcast,
+            ) = ValueRow(label, value.ifBlank { "Not set" }, onClick = {
+                sheets.show(label) { dismiss ->
+                    TextInput(value, required = label == "Title") { text ->
+                        update { set(it, text) }
+                        dismiss()
+                    }
+                }
+            })
+            edit("Title", book.title) { p, v -> p.copy(title = v) }
+            edit("Author", book.author) { p, v -> p.copy(author = v) }
+            edit("Narrator", book.narrator) { p, v -> p.copy(narrator = v) }
+        }
+        SettingsGroup(title = "Playback") {
+            ValueRow(
+                "Playback effects",
+                "Speed ${Format.speedShort(
+                    e.speed,
+                )}, trim silence ${trimLabel(e.trimSilence)}, volume boost ${if (e.volumeBoost) "on" else "off"}" +
+                    if (o.hasCustomEffects) "" else " (defaults)",
+                onClick = onOpenEffects,
+            )
+            OverrideStepper("Skip back", o.skipBackSec, defaults.skipBackSec) { v ->
+                update { it.copy(overrides = it.overrides.copy(skipBackSec = v)) }
+            }
+            OverrideStepper("Skip forward", o.skipForwardSec, defaults.skipForwardSec) { v ->
+                update { it.copy(overrides = it.overrides.copy(skipForwardSec = v)) }
+            }
+        }
+        DangerButton(
+            "Remove audiobook",
+            {
+                sheets.show("Remove ${book.title}?") { dismiss ->
+                    PsText(
+                        "Deletes the book's files from podstash. Your listening stats are kept.",
+                        color = c.textSecondary,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    DangerButton("Remove audiobook", {
+                        dismiss()
+                        remove {
+                            toast("Removed ${book.title}")
+                            onRemoved()
+                        }
+                    }, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
+                }
+            },
+            Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp, bottom = 8.dp),
+        )
+        Footnote("Played chapters stay on the phone until you remove the book. Your listening stats are kept.")
+    }
+}
+
+internal fun trimLabel(t: TrimSilence) = if (t == TrimSilence.OFF) "off" else t.name.lowercase().let { if (it == "max") "mad max" else it }
+
+@Composable
+private fun TextInput(
+    initial: String,
+    required: Boolean,
+    onSubmit: (String) -> Unit,
+) {
+    val c = PodstashTheme.colors
+    var text by remember { mutableStateOf(initial) }
+    Box(
+        Modifier.padding(
+            horizontal = 16.dp,
+        ).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.surfaceRaised).padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        BasicTextField(
+            text,
+            { text = it },
+            singleLine = true,
+            textStyle = PodstashTheme.type.body.copy(color = c.text),
+            cursorBrush = SolidColor(c.accent),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
+        OutlineButton("Save", { if (!required || text.isNotBlank()) onSubmit(text.trim()) })
+    }
 }
 
 @Composable

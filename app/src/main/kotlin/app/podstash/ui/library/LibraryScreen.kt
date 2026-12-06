@@ -10,8 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +33,7 @@ import app.podstash.core.designsystem.component.CoverTile
 import app.podstash.core.designsystem.component.IconButton
 import app.podstash.core.designsystem.component.PsIcon
 import app.podstash.core.designsystem.component.PullToRefreshBox
+import app.podstash.core.designsystem.component.SectionTitle
 import app.podstash.core.designsystem.component.TopBar
 import app.podstash.core.model.LibraryItem
 import app.podstash.core.model.LibraryLayout
@@ -64,23 +66,39 @@ fun LibraryContent(
     onRefresh: () -> Unit,
     onReorder: (List<String>) -> Unit,
 ) {
-    val items = remember { mutableStateListOf<LibraryItem>() }
+    val podcasts = remember { mutableStateListOf<LibraryItem>() }
+    val books = remember { mutableStateListOf<LibraryItem>() }
     var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(state.items) {
+    LaunchedEffect(state.items, state.books) {
         if (!dragging) {
-            items.apply {
+            podcasts.apply {
                 clear()
                 addAll(state.items)
+            }
+            books.apply {
+                clear()
+                addAll(state.books)
             }
         }
     }
     val grid = rememberLazyGridState()
     val reorder =
         remember(grid) {
-            GridReorderState(grid, onMove = { from, to -> items.add(to, items.removeAt(from)) }, onDrop = {
-                dragging = false
-                onReorder(items.map { it.podcast.id })
-            })
+            GridReorderState(
+                grid,
+                onMove = { from, to ->
+                    listOf(podcasts, books).forEach { list ->
+                        val i = list.indexOfFirst { it.podcast.id == from }
+                        val j = list.indexOfFirst { it.podcast.id == to }
+                        if (i >= 0 && j >= 0) list.add(j, list.removeAt(i))
+                    }
+                },
+                onDrop = {
+                    dragging = false
+                    onReorder(podcasts.map { it.podcast.id })
+                    onReorder(books.map { it.podcast.id })
+                },
+            )
         }
     val big = state.layout == LibraryLayout.LARGE
     val canReorder = state.sort == LibrarySort.MANUAL
@@ -103,7 +121,7 @@ fun LibraryContent(
             if (state.failing.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "refresh-errors") { RefreshErrors(state.failing) }
             }
-            if (state.loaded && items.isEmpty()) {
+            if (state.loaded && podcasts.isEmpty() && books.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                     Column(Modifier.padding(top = 96.dp)) {
                         EmptyState(
@@ -116,52 +134,72 @@ fun LibraryContent(
                     }
                 }
             }
-            itemsIndexed(items, key = { _, entry -> entry.podcast.id }) { index, item ->
-                val isDragged = reorder.draggingIndex == index
-                Box(
-                    Modifier
-                        .zIndex(if (isDragged) 1f else 0f)
-                        .graphicsLayer {
-                            if (isDragged) {
-                                translationX = reorder.offset.x
-                                translationY = reorder.offset.y
-                                scaleX = 1.08f
-                                scaleY = 1.08f
-                            }
-                        }
-                        .then(
-                            if (canReorder) {
-                                Modifier.pointerInput(item.podcast.id) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = {
-                                            dragging = true
-                                            reorder.start(items.indexOfFirst { it.podcast.id == item.podcast.id })
-                                        },
-                                        onDrag = { change, amount ->
-                                            change.consume()
-                                            reorder.drag(amount)
-                                        },
-                                        onDragEnd = reorder::end,
-                                        onDragCancel = reorder::end,
-                                    )
-                                }
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    CoverTile(
-                        title = item.podcast.title,
-                        hue = item.podcast.artHue ?: 210f,
-                        imageUrl = item.podcast.artworkUrl,
-                        unplayed = item.unplayedCount,
-                        showBadge = state.badges,
-                        titleSize = if (big) 14.sp else 11.sp,
-                        onClick = { onOpenPodcast(item.podcast.id) },
-                    )
+            tiles(podcasts, reorder, canReorder, big, state.badges, onOpenPodcast) { dragging = true }
+            // design/AUDIOBOOKS.md: own section below the podcasts, hidden while there are no audiobooks
+            if (books.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "audiobooks-title") {
+                    SectionTitle("Audiobooks", Modifier.bleed(16.dp).padding(top = 8.dp))
                 }
+                tiles(books, reorder, canReorder, big, state.badges, onOpenPodcast) { dragging = true }
             }
         }
+    }
+}
+
+private fun LazyGridScope.tiles(
+    section: List<LibraryItem>,
+    reorder: GridReorderState,
+    canReorder: Boolean,
+    big: Boolean,
+    badges: Boolean,
+    onOpen: (String) -> Unit,
+    onDragStart: () -> Unit,
+) = items(section, key = { it.podcast.id }) { item ->
+    val isDragged = reorder.draggingKey == item.podcast.id
+    Box(
+        Modifier
+            .zIndex(if (isDragged) 1f else 0f)
+            .graphicsLayer {
+                if (isDragged) {
+                    translationX = reorder.offset.x
+                    translationY = reorder.offset.y
+                    scaleX = 1.08f
+                    scaleY = 1.08f
+                }
+            }
+            .then(
+                if (canReorder) {
+                    Modifier.pointerInput(item.podcast.id) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                onDragStart()
+                                reorder.start(item.podcast.id)
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                reorder.drag(amount) { key -> section.any { it.podcast.id == key } }
+                            },
+                            onDragEnd = reorder::end,
+                            onDragCancel = reorder::end,
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        val book = item.bookProgress
+        CoverTile(
+            title = item.podcast.title,
+            hue = item.podcast.artHue ?: 210f,
+            imageUrl = item.podcast.artworkUrl,
+            unplayed = if (book == null) item.unplayedCount else 0,
+            showBadge = badges,
+            titleSize = if (big) 14.sp else 11.sp,
+            bookProgress = book?.takeIf { it.started }?.fraction,
+            finished = book?.finished == true,
+            onClick = { onOpen(item.podcast.id) },
+        )
     }
 }
 

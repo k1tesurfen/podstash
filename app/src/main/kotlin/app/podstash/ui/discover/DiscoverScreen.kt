@@ -141,16 +141,22 @@ fun DiscoverScreen(
     onOpenPodcast: (String) -> Unit,
     vm: DiscoverViewModel = hiltViewModel(),
     opml: OpmlViewModel = hiltViewModel(),
+    books: AudiobookImportViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     // the text lives in the UI (a round trip through the view model would drop fast keystrokes)
     var query by rememberSaveable { mutableStateOf(state.query) }
     val progress by opml.progress.collectAsStateWithLifecycle()
+    val bookProgress by books.progress.collectAsStateWithLifecycle()
     val toast = LocalToaster.current
     val resolver = LocalContext.current.contentResolver
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let { opml.importFile(resolver, it, toast) }
+        }
+    val folderPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            uri?.let { books.start(resolver, it) }
         }
     val subscribe = { url: String ->
         vm.subscribe(url) { msg, id ->
@@ -167,6 +173,8 @@ fun DiscoverScreen(
         },
         progress = progress,
         onImport = { picker.launch(arrayOf("*/*")) },
+        bookProgress = bookProgress,
+        onAddAudiobook = { folderPicker.launch(null) },
         onSubscribe = { subscribe(it) },
         onOpenPodcast = onOpenPodcast,
     )
@@ -181,6 +189,8 @@ internal fun DiscoverContent(
     onImport: () -> Unit,
     onSubscribe: (String) -> Unit,
     onOpenPodcast: (String) -> Unit,
+    bookProgress: String? = null,
+    onAddAudiobook: () -> Unit = {},
 ) {
     val c = PodstashTheme.colors
     LazyColumn(Modifier.fillMaxSize(), contentPadding = LocalChromePadding.current) {
@@ -227,6 +237,10 @@ internal fun DiscoverContent(
                     }
                 }, chevron = true)
             }
+        }
+        // design/AUDIOBOOKS.md: next to Import OPML. Pick one book's folder or a parent folder of several books.
+        item {
+            MenuRow(PsIcon.Book, bookProgress ?: "Add audiobook", { if (bookProgress == null) onAddAudiobook() }, chevron = true)
         }
         when {
             state.isUrl -> {
