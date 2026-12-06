@@ -42,3 +42,18 @@ See `docs/ARCHITECTURE.md` §5. Build conventions live in `build-logic/conventio
 
 The **no-Material guard** (`checkNoMaterial`) runs before every build of every module and fails if any
 `androidx.compose.material*` artifact ends up on any classpath, even transitively.
+
+## Releasing (M6)
+
+Push a tag `vX.Y.Z` → `.github/workflows/release.yml` builds a signed `.aab` and uploads it to the Play
+**internal testing** track with Gradle Play Publisher. Version code = GitHub run number, version name = tag.
+
+GitHub Actions secrets (never committed):
+
+| Secret | Content |
+|---|---|
+| `UPLOAD_KEYSTORE_BASE64` | upload keystore, `base64 -i upload.jks` |
+| `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD` | keystore credentials |
+| `PLAY_SERVICE_ACCOUNT_JSON` | JSON key of the Play Console service account |
+
+The very first upload must be done by hand in Play Console (Play requires it before the API can publish).

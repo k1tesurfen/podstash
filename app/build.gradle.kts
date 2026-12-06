@@ -4,19 +4,35 @@ plugins {
     alias(libs.plugins.podstash.hilt)
     alias(libs.plugins.podstash.roborazzi)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.play.publisher)
 }
+
+// Release signing comes from the environment (GitHub Actions secrets); nothing secret is ever committed.
+val uploadKeystore: String? = System.getenv("PODSTASH_UPLOAD_KEYSTORE")
 
 android {
     namespace = "app.podstash"
 
     defaultConfig {
         applicationId = "app.podstash"
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI sets the version code from the run number so every upload is higher than the last
+        versionCode = System.getenv("PODSTASH_VERSION_CODE")?.toInt() ?: 1
+        versionName = System.getenv("PODSTASH_VERSION_NAME") ?: "0.1.0"
     }
 
     buildFeatures {
         buildConfig = true
+    }
+
+    signingConfigs {
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("PODSTASH_UPLOAD_STORE_PASSWORD")
+                keyAlias = System.getenv("PODSTASH_UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("PODSTASH_UPLOAD_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -27,6 +43,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (uploadKeystore != null) signingConfig = signingConfigs.getByName("upload")
         }
     }
 }
@@ -56,4 +73,12 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
     testImplementation(project(":core:testing"))
     testImplementation(project(":core:feed"))
+}
+
+// Gradle Play Publisher: uploads the signed bundle to the internal testing track (ARCHITECTURE.md §3).
+play {
+    track.set("internal")
+    defaultToAppBundles.set(true)
+    releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
+    System.getenv("PODSTASH_PLAY_CREDENTIALS")?.let { serviceAccountCredentials.set(file(it)) }
 }

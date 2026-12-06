@@ -1,0 +1,53 @@
+name: Release to Play internal testing
+
+# A tag like v0.2.0 builds a signed .aab and uploads it to the internal testing track.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode signing key and Play credentials
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play.json"
+
+      - name: Test
+        run: ./gradlew testDebugUnitTest :core:model:test
+
+      - name: Build and upload signed bundle
+        env:
+          PODSTASH_UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.jks
+          PODSTASH_UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          PODSTASH_UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          PODSTASH_UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          PODSTASH_PLAY_CREDENTIALS: ${{ runner.temp }}/play.json
+          PODSTASH_VERSION_CODE: ${{ github.run_number }}
+          PODSTASH_VERSION_NAME: ${{ github.ref_name }}
+        run: ./gradlew :app:bundleRelease :app:publishReleaseBundle
+
+      - name: Keep the bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: podstash-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+
+      - name: Remove secrets
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" "$RUNNER_TEMP/play.json"
