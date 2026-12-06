@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Architect's skip icon (design/icons/podstash-skip-icon.svg, mirrored for skip back). The circle is centred at (500, 570):
+     SkipButton centres the seconds there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1000"
+    android:viewportHeight="1000">
+    <group android:scaleX="-1" android:pivotX="500">
+        <path
+            android:pathData="M681.682,127.5L819.182,265L681.682,402.5"
+            android:strokeWidth="72"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M805,570C805,738.447 668.447,875 500,875L499.058,875C418.417,875 341.078,842.965 284.056,785.944C227.035,728.922 195,651.583 195,570.942L195,570.941C195,489.801 227.233,411.983 284.608,354.608C341.983,297.233 419.801,265 500.941,265L819.182,265"
+            android:strokeWidth="72"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="bevel" />
+    </group>
+</vector>

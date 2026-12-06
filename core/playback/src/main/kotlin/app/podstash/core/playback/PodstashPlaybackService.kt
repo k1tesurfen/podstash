@@ -230,41 +230,23 @@ class PodstashPlaybackService : MediaLibraryService() {
                 .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE).setArtworkUri(item.artworkUrl?.toUri()).build(),
         ).build()
 
-    /** Skip back / forward in the slots where previous / next would go. Play/pause is drawn by the OS. */
+    /** Skip back / forward in the slots where previous / next would go, plain icons without seconds. Play/pause is drawn by the OS. */
     private fun buttons(
         backSec: Int,
         fwdSec: Int,
     ): List<CommandButton> =
         listOf(
-            CommandButton.Builder(backIcon(backSec))
+            CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
                 .setDisplayName("Skip back $backSec seconds")
                 .setSessionCommand(SessionCommand(CMD_SKIP_BACK, Bundle.EMPTY))
                 .setSlots(CommandButton.SLOT_BACK)
                 .build(),
-            CommandButton.Builder(forwardIcon(fwdSec))
+            CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD)
                 .setDisplayName("Skip forward $fwdSec seconds")
                 .setSessionCommand(SessionCommand(CMD_SKIP_FORWARD, Bundle.EMPTY))
                 .setSlots(CommandButton.SLOT_FORWARD)
                 .build(),
         )
-
-    private fun backIcon(s: Int) =
-        when (s) {
-            5 -> CommandButton.ICON_SKIP_BACK_5
-            10 -> CommandButton.ICON_SKIP_BACK_10
-            15 -> CommandButton.ICON_SKIP_BACK_15
-            30 -> CommandButton.ICON_SKIP_BACK_30
-            else -> CommandButton.ICON_SKIP_BACK
-        }
-
-    private fun forwardIcon(s: Int) =
-        when (s) {
-            5 -> CommandButton.ICON_SKIP_FORWARD_5
-            10 -> CommandButton.ICON_SKIP_FORWARD_10
-            15 -> CommandButton.ICON_SKIP_FORWARD_15
-            30 -> CommandButton.ICON_SKIP_FORWARD_30
-            else -> CommandButton.ICON_SKIP_FORWARD
-        }
 
     private companion object {
         const val CMD_SKIP_BACK = "app.podstash.SKIP_BACK"

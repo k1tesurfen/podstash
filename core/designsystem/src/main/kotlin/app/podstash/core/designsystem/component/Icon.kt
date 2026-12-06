@@ -29,6 +29,12 @@ enum class PsIcon(
     Forward(R.drawable.ps_ic_forward),
     RewindThin(R.drawable.ps_ic_rewind_thin),
     ForwardThin(R.drawable.ps_ic_forward_thin),
+
+    /** Architect's skip icons: large (full player, number inside) and small (mini player). */
+    SkipBackLarge(R.drawable.ps_ic_skip_back_large),
+    SkipForwardLarge(R.drawable.ps_ic_skip_forward_large),
+    SkipBackSmall(R.drawable.ps_ic_skip_back_small),
+    SkipForwardSmall(R.drawable.ps_ic_skip_forward_small),
     ChevronDown(R.drawable.ps_ic_chevron_down),
     ChevronUp(R.drawable.ps_ic_chevron_up),
     ChevronRight(R.drawable.ps_ic_chevron_right),

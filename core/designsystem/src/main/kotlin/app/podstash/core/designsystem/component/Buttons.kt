@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,7 +126,10 @@ fun PlayPauseButton(
     }
 }
 
-/** `.skip`: 64 dp circular arrow with the skip seconds in the middle (full player). */
+/**
+ * Full-player skip button: the architect's skip icon (72 dp) with the seconds large and centred in its circle.
+ * The circle sits at 57 % of the icon's height (centre (500, 570) in the 1000-unit artwork), not at the middle.
+ */
 @Composable
 fun SkipButton(
     forward: Boolean,
@@ -132,20 +137,29 @@ fun SkipButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val size = 72.dp
+    val fontSize = if (seconds >= 100) 17.sp else 21.sp
     Box(
         modifier =
             modifier
-                .size(64.dp)
+                .size(size)
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = if (forward) "Skip forward $seconds seconds" else "Skip back $seconds seconds" },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(if (forward) PsIcon.ForwardThin else PsIcon.RewindThin, size = 64.dp)
+        Icon(if (forward) PsIcon.SkipForwardLarge else PsIcon.SkipBackLarge, size = size)
         PsText(
             text = seconds.toString(),
-            style = PodstashTheme.type.label.copy(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 15.sp),
-            modifier = Modifier.padding(top = 6.dp),
+            style =
+                PodstashTheme.type.label.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = fontSize,
+                    lineHeight = fontSize,
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                    fontFeatureSettings = "tnum",
+                ),
+            modifier = Modifier.offset(y = size * 0.07f),
         )
     }
 }

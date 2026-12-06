@@ -80,9 +80,9 @@ fun MiniPlayer(
                 horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(PsIcon.Rewind, "Skip back", onSkipBack, iconSize = 26.dp)
+                IconButton(PsIcon.SkipBackSmall, "Skip back", onSkipBack, iconSize = 26.dp)
                 PlayPauseButton(playing = playing, onClick = onPlayPause, size = 46.dp, iconSize = 24.dp)
-                IconButton(PsIcon.Forward, "Skip forward", onSkipForward, iconSize = 26.dp)
+                IconButton(PsIcon.SkipForwardSmall, "Skip forward", onSkipForward, iconSize = 26.dp)
             }
             QueueBadge(queueCount, onQueue)
         }
