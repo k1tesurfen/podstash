@@ -50,11 +50,12 @@ sealed interface ImportCutoff {
         }
 
         /** Case, whitespace and typographic quotes/dashes don't matter: feeds write ’ where people type '. */
-        private fun normalise(s: String) = s.trim().lowercase()
-            .replace(Regex("[\u2018\u2019\u201A\u201B\u2032\u00B4`]"), "'")
-            .replace(Regex("[\u201C\u201D\u201E\u201F\u2033]"), "\"")
-            .replace(Regex("[\u2010-\u2015\u2212]"), "-")
-            .replace("\u2026", "...")
-            .replace(Regex("\\s+"), " ")
+        private fun normalise(s: String) =
+            s.trim().lowercase()
+                .replace(Regex("[\u2018\u2019\u201A\u201B\u2032\u00B4`]"), "'")
+                .replace(Regex("[\u201C\u201D\u201E\u201F\u2033]"), "\"")
+                .replace(Regex("[\u2010-\u2015\u2212]"), "-")
+                .replace("\u2026", "...")
+                .replace(Regex("\\s+"), " ")
     }
 }

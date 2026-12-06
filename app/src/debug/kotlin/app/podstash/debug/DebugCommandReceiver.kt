@@ -67,12 +67,21 @@ class DebugCommandReceiver : BroadcastReceiver() {
                         }
                     }
 
-                    "applycutoffs" -> podcasts.all().forEach { p ->
-                        val cutoff = p.playedThroughCutoff ?: return@forEach
-                        val ids = cutoff.episodesToMarkPlayed(episodes.forPodcast(p.id).filter { !it.isPlayed }, java.time.ZoneId.systemDefault())
-                        episodes.markPlayed(ids)
-                        Log.i(TAG, "cutoff ${p.title}: ${ids.size} marked played")
+                    "applycutoffs" -> {
+                        podcasts.all().forEach { p ->
+                            val cutoff = p.playedThroughCutoff ?: return@forEach
+                            val ids =
+                                cutoff.episodesToMarkPlayed(
+                                    episodes.forPodcast(p.id).filter {
+                                        !it.isPlayed
+                                    },
+                                    java.time.ZoneId.systemDefault(),
+                                )
+                            episodes.markPlayed(ids)
+                            Log.i(TAG, "cutoff ${p.title}: ${ids.size} marked played")
+                        }
                     }
+
                     "pause" -> {
                         withContext(Dispatchers.Main) { engine.pause() }
                     }
