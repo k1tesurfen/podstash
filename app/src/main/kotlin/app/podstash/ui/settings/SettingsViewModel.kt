@@ -96,10 +96,38 @@ class PodcastSettingsViewModel
         private val episodes: EpisodeRepository,
         private val engine: PlaybackEngine,
         repo: SettingsRepository,
+        private val covers: app.podstash.core.data.audiobook.AudiobookCovers,
+        private val artHues: app.podstash.ArtHueResolver,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
             fun create(podcastId: String): PodcastSettingsViewModel
+        }
+
+        /** Book settings → Cover: copies the picked image file into the book and recomputes the tint from it. */
+        fun setCover(
+            resolver: android.content.ContentResolver,
+            uri: android.net.Uri,
+            onResult: (String) -> Unit,
+        ) = viewModelScope.launch {
+            val r =
+                try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { resolver.openInputStream(uri) }?.use {
+                        covers.replace(podcastId, it)
+                    } ?: app.podstash.core.data.audiobook.AudiobookCovers.Result.Failed("Couldn't open the file")
+                } catch (e: java.io.IOException) {
+                    app.podstash.core.data.audiobook.AudiobookCovers.Result.Failed(e.message ?: "Couldn't read the file")
+                }
+            when (r) {
+                app.podstash.core.data.audiobook.AudiobookCovers.Result.Replaced -> {
+                    onResult("Cover changed")
+                    artHues.resolveMissing()
+                }
+
+                is app.podstash.core.data.audiobook.AudiobookCovers.Result.Failed -> {
+                    onResult("Couldn't change the cover: ${r.reason}")
+                }
+            }
         }
 
         /** Sets the "played through" cutoff and marks everything up to it as played (ARCHITECTURE.md §4.6). */

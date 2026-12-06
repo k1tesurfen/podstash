@@ -666,7 +666,23 @@ fun PodcastSettingsScreen(
     val s by vm.settings.collectAsStateWithLifecycle()
     val podcast = p ?: return
     if (podcast.isAudiobook) {
-        AudiobookSettingsContent(podcast, s, vm::update, { done -> vm.unfollow(done) }, onBack, onUnfollowed, onOpenEffects)
+        val resolver = LocalContext.current.contentResolver
+        val toast = LocalToaster.current
+        // the document picker (not the photo gallery): shows Downloads and every other folder
+        val coverPicker =
+            rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                uri?.let { vm.setCover(resolver, it, toast) }
+            }
+        AudiobookSettingsContent(
+            podcast,
+            s,
+            vm::update,
+            { done -> vm.unfollow(done) },
+            onBack,
+            onUnfollowed,
+            onOpenEffects,
+            onChangeCover = { coverPicker.launch(arrayOf("image/*")) },
+        )
         return
     }
     PodcastSettingsContent(podcast, s, vm::update, vm::setCutoff, { done -> vm.unfollow(done) }, onBack, onUnfollowed, onOpenEffects)
@@ -682,6 +698,7 @@ internal fun AudiobookSettingsContent(
     onBack: () -> Unit,
     onRemoved: () -> Unit,
     onOpenEffects: () -> Unit = {},
+    onChangeCover: () -> Unit = {},
 ) {
     val sheets = LocalSheetHost.current
     val toast = LocalToaster.current
@@ -697,7 +714,7 @@ internal fun AudiobookSettingsContent(
                 imageUrl = book.artworkUrl,
                 cornerRadius = Radius.artSm,
                 showTitle = false,
-                modifier = Modifier.width(56.dp),
+                modifier = Modifier.width(56.dp).clickable(onClickLabel = "Change cover", onClick = onChangeCover),
             )
             Column {
                 PsText(book.title, style = PodstashTheme.type.headline)
@@ -705,6 +722,8 @@ internal fun AudiobookSettingsContent(
             }
         }
         SettingsGroup(title = "Book") {
+            ValueRow("Cover", "Choose an image file (JPEG, PNG or WebP)", onClick = onChangeCover)
+
             @Composable
             fun edit(
                 label: String,

@@ -318,4 +318,39 @@ class AudiobookImporterTest : DbTestBase() {
             assertThat(book.narrator).isEqualTo("Volker Niederfahrenhorst")
             assertThat(db.episodeDao().forPodcast(book.id)).hasSize(3)
         }
+
+    // ---- custom cover (book settings)
+
+    private val covers by lazy { app.podstash.core.data.audiobook.AudiobookCovers(db, books, clock) }
+    private val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10, 0, 0)
+
+    @Test fun `a picked image replaces the cover and the old file is deleted`() =
+        runTest {
+            importer.import(FileSourceFolder(twig()))
+            val before = db.podcastDao().audiobooks().single()
+            db.podcastDao().upsert(before.copy(artHue = 120f))
+            val r = covers.replace(before.id, png.inputStream())
+            assertThat(r).isEqualTo(app.podstash.core.data.audiobook.AudiobookCovers.Result.Replaced)
+            val after = db.podcastDao().audiobooks().single()
+            assertThat(after.artworkUrl).isNotEqualTo(before.artworkUrl)
+            assertThat(after.artworkUrl).endsWith(".png")
+            assertThat(after.artHue).isNull() // recomputed from the new cover
+            val dir = books.bookDir(before.id)
+            assertThat(dir.list()!!.toList()).doesNotContain("cover.jpg")
+            assertThat(File(android.net.Uri.parse(after.artworkUrl).path!!).readBytes()).isEqualTo(png)
+            // chapters are untouched
+            assertThat(db.episodeDao().forPodcast(before.id)).hasSize(3)
+        }
+
+    @Test fun `only real images are accepted as covers, and only for books`() =
+        runTest {
+            importer.import(FileSourceFolder(twig()))
+            val book = db.podcastDao().audiobooks().single()
+            val notImage = covers.replace(book.id, "<rss/>".byteInputStream())
+            assertThat(notImage).isInstanceOf(app.podstash.core.data.audiobook.AudiobookCovers.Result.Failed::class.java)
+            assertThat(db.podcastDao().audiobooks().single().artworkUrl).isEqualTo(book.artworkUrl)
+            db.podcastDao().upsert(podcastRow("p1"))
+            assertThat(covers.replace("p1", png.inputStream()))
+                .isInstanceOf(app.podstash.core.data.audiobook.AudiobookCovers.Result.Failed::class.java)
+        }
 }
