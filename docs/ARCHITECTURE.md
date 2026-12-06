@@ -233,7 +233,7 @@ Every mutable row carries `updatedAt` so a future sync (watch / home-lab server)
 | **Phone ↔ watch sync** (likely via the home-lab server on the Tailnet) | Stable episode IDs, `updatedAt` on every mutable row |
 | **Optional "keep only newest unplayed" rule for news podcasts** | Auto-queue rules live in one place in `:core:model` |
 | **Yearly review ("Playback"-style)** | `ListeningSession` event log from day one |
-| **Local files with folders** (shown as coloured letter tiles in the library) | To be specified with the architect before implementation |
+| **Audiobooks (local files)** | Specified in `design/AUDIOBOOKS.md` (2026-12-06); next to implement |
 
 ## 9. Implementation notes (deviations and pinned choices)
 
