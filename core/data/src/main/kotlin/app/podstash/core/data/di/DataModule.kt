@@ -45,3 +45,12 @@ abstract class DataBindings {
     @dagger.Binds
     abstract fun downloadScheduler(impl: app.podstash.core.data.work.WorkScheduler): app.podstash.core.data.sync.DownloadScheduler
 }
+
+@Module
+@InstallIn(SingletonComponent::class)
+object WorkModule {
+    @Provides
+    fun workManager(
+        @ApplicationContext context: Context,
+    ): androidx.work.WorkManager = androidx.work.WorkManager.getInstance(context)
+}

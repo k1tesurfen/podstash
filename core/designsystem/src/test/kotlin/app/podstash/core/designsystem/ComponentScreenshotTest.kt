@@ -69,20 +69,13 @@ import app.podstash.core.model.Accent
 import app.podstash.core.model.ThemeMode
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.ParameterizedRobolectricTestRunner
-import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
+import org.robolectric.RobolectricTestRunner
 
 /** Every design-system component in every theme (ARCHITECTURE.md §7). */
-@RunWith(ParameterizedRobolectricTestRunner::class)
-class ComponentScreenshotTest(
+@RunWith(RobolectricTestRunner::class)
+abstract class ComponentScreenshotTest(
     private val theme: ThemeMode,
 ) : ScreenshotTest() {
-    companion object {
-        @JvmStatic
-        @Parameters(name = "{0}")
-        fun themes() = ThemeMode.entries.map { arrayOf<Any>(it) }
-    }
-
     @Test fun palette() = snapshot("palette", theme) { Palette() }
 
     @Test fun accents() = snapshot("accents", theme) { Accents(theme) }
@@ -109,6 +102,13 @@ class ComponentScreenshotTest(
 
     @Test fun sheetTinted() = snapshot("sheet_tinted", theme) { SheetSpecimen(SheetStyle.Tinted) }
 }
+
+/** One class per theme: each runs in its own JVM (see the Roborazzi convention plugin). */
+class DarkComponentsTest : ComponentScreenshotTest(ThemeMode.DARK)
+
+class ExtraDarkComponentsTest : ComponentScreenshotTest(ThemeMode.EXTRA_DARK)
+
+class LightComponentsTest : ComponentScreenshotTest(ThemeMode.LIGHT)
 
 @Composable
 private fun Specimen(

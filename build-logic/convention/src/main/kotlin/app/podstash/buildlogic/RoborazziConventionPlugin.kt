@@ -16,6 +16,9 @@ class RoborazziConventionPlugin : Plugin<Project> {
         tasks.withType<Test>().configureEach {
             // render through the real hardware pipeline (shadows, layers) instead of the software fallback
             systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            // Robolectric's native renderer occasionally returns empty frames late in a long JVM run:
+            // a fresh JVM per test class (one class per theme) avoids that
+            forkEvery = 1
         }
         dependencies {
             add("testImplementation", libs.lib("robolectric"))

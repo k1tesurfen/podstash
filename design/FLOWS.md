@@ -1,0 +1,61 @@
+# Flows the prototype doesn't show
+
+Written during M5. Each item says what the app does **now**. Items marked **❓** are proposals or deviations
+from the prototype that need the architect's yes/no; everything else follows the prototype or a recorded decision.
+
+## 1. First run and import
+- **Empty library:** "No podcasts yet · Search for podcasts or import an OPML file on the Discover tab" with a **Discover** button. No onboarding screens.
+- **Import OPML:** Discover → *Import OPML*, or Settings → *Import & export OPML* (file or URL). The row shows "Importing 3 of 24…" while running; a toast summarises: "Imported 22 · 1 already followed · 1 failed".
+- **Back catalogue:** a new subscription's older episodes stay unplayed (badge shows up to 99) but are never auto-queued or auto-downloaded. With `podstash:playedThrough` (or *Podcast settings → Played through*), everything up to that date is played.
+- **Played through after import:** Podcast settings has a *Played through* row (date). Saving marks everything on or before that date as played (ARCHITECTURE §4.6). ❓ The prototype doesn't show this row.
+
+## 2. Empty states
+| Where | Shows |
+|---|---|
+| Library | see above |
+| Up Next | "Up Next is empty · New episodes land here by each podcast's Add to Up Next rule. You can also add episodes from a podcast page." |
+| Downloads | "Nothing downloaded · New episodes download automatically (Settings → Auto download)." |
+| Search | "No podcasts found" / "Searching…" |
+| Stats with no listening yet | "0 minutes" and "Press play: the numbers start counting from your first episode." instead of the skin-cell fun fact |
+| Nothing playing | no mini player; the full player can't be opened |
+
+## 3. Errors and offline
+- **Subscribe fails** (bad URL, server down, not a feed): toast "Couldn't add podcast: HTTP 404" (or the reason).
+- **Search fails:** "Search failed. Check your connection." in place of results.
+- **Refresh:** failures of single feeds are silent (servers are down sometimes); the worker retries later only if *every* feed failed (likely offline). ❓ Show a quiet "Couldn't refresh 2 podcasts" line in the library?
+- **Offline playback:** downloaded episodes play normally. Not downloaded + streaming on → "Couldn't stream this episode" toast. Streaming off → the episode is queued for download, toast "Not downloaded yet · downloading".
+- **Mobile data:** with *Warn on mobile data* on, tapping play on a non-downloaded episode asks "Stream on mobile data?" (Cancel / Stream). Auto-advance never streams on mobile data with the warning on; the next episode loads paused and is queued for download.
+
+## 4. Destructive actions ask first
+Unfollow, Delete all downloads and Clear Up Next open a small sheet with the consequence and a red confirm button.
+
+## 5. Gestures
+| Gesture | Effect |
+|---|---|
+| Pull down on the library | refresh all feeds (accent ring) |
+| Long-press a library tile (sort = Drag & drop) | lift and reorder the grid |
+| Long-press an episode row | multi-select |
+| Drag the ≡ handle in Up Next | reorder |
+| Swipe the full player down | collapse it |
+| Drag a sheet down / tap the scrim / Back | dismiss the sheet |
+| Back with the player open | collapse the player |
+| Scrub to the last 10 s (or into the outro), in the app or on the lock screen | episode finishes: marked played, file deleted, next starts |
+
+## 6. Deviations from the prototype ❓
+1. **Discover:** only search, *Import OPML* and pasting a feed URL. Trending, Featured and Categories are left out: ARCHITECTURE §3 says "search only, no recommendations", and the iTunes API has no free charts for them.
+2. **Profile:** no gift, inbox, avatar, e-mail or *Account* button (podstash has no account). The page is a "Profile" title, the three numbers (Podcasts, Days listened, Days saved) and the rows Stats, Downloads, Settings. *Files* is hidden until local files exist (v2). The yearly-review banner appears once the review exists (v1.x).
+3. **Podcast page:** no star rating (no free source for ratings). The ⋮ menu next to episode search is left out (it had no defined content).
+4. **Multi-select bar:** *Archive* is left out because it would be identical to *Mark as played* (round 2: no archive state). The ⋮ offers *Select all* and *Mark as unplayed*.
+5. **Tapping an episode row** opens a sheet with its show notes and: Play · Play next · Add to end of Up Next · Mark as played/unplayed · Mark this and all older as played · Download/Remove download. The prototype only had the play button.
+6. **Profile → Downloads** lists downloaded episodes (prototype row had no screen).
+7. **Library search button** jumps to the Discover tab.
+8. **Removing a single episode from Up Next:** today only by playing it, marking it played, or clearing the queue (round 2 rejected swipe). Proposal: long-press a queue row → *Remove from Up Next* / *Move to top*.
+9. **Lock screen skip-forward icon:** Media3 only ships numbered icons for 5/10/15/30 s; 45 s shows a plain skip-forward arrow.
+10. **Speed** shows the phone's decimal separator ("1,1x" on a German phone, as in the prototype).
+
+## 7. Small behaviour details
+- **Rewind on resume:** none after < 10 s, 3 s after < 1 min, 10 s after < 10 min, 20 s after < 1 h, 30 s after longer (also after phone calls).
+- **Sleep timer:** the last 5 s fade out. Auto restart if you resume within 5 min. Shaking restarts a running or just-expired timer.
+- **Playing another episode** while one is playing puts the interrupted one at the top of Up Next.
+- **Finishing while paused** (scrub to end): the next episode starts playing.
+- **Effects scope:** switching to *This podcast* copies the current global effects into the podcast; switching back to *All podcasts* drops the podcast's own effects.

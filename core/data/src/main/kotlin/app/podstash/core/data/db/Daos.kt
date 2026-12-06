@@ -144,6 +144,14 @@ interface EpisodeDao {
     @Query(
         """
         SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtworkUrl, p.artHue AS podcastArtHue
+        FROM episode e JOIN podcast p ON p.id = e.podcastId WHERE e.downloadState = 'DOWNLOADED' ORDER BY e.publishedAt DESC
+        """,
+    )
+    fun observeDownloadedWithPodcast(): Flow<List<EpisodeWithPodcast>>
+
+    @Query(
+        """
+        SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtworkUrl, p.artHue AS podcastArtHue
         FROM episode e JOIN podcast p ON p.id = e.podcastId WHERE e.id = :id
         """,
     )

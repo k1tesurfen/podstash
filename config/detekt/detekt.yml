@@ -50,6 +50,9 @@ style:
     maxJumpCount: 3
 
 performance:
+  ForEachOnRange:
+    # Compose layouts read better with forEach; the ranges are tiny
+    active: false
   SpreadOperator:
     # only used for small vararg arrays (Room migrations)
     active: false

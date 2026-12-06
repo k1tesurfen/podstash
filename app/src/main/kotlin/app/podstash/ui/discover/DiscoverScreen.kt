@@ -1,0 +1,320 @@
+package app.podstash.ui.discover
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import app.podstash.core.data.repository.PodcastRepository
+import app.podstash.core.data.sync.FeedSync
+import app.podstash.core.data.sync.SubscribeResult
+import app.podstash.core.designsystem.component.Artwork
+import app.podstash.core.designsystem.component.Icon
+import app.podstash.core.designsystem.component.MenuRow
+import app.podstash.core.designsystem.component.PsIcon
+import app.podstash.core.designsystem.component.PsText
+import app.podstash.core.designsystem.component.SectionTitle
+import app.podstash.core.designsystem.component.TopBar
+import app.podstash.core.designsystem.component.bottomBorder
+import app.podstash.core.designsystem.theme.PodstashTheme
+import app.podstash.core.designsystem.theme.Radius
+import app.podstash.core.feed.ITunesSearch
+import app.podstash.core.feed.SearchResult
+import app.podstash.core.model.StableIds
+import app.podstash.ui.common.LocalChromePadding
+import app.podstash.ui.common.LocalToaster
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.IOException
+import javax.inject.Inject
+
+data class DiscoverState(
+    val query: String = "",
+    val results: List<SearchResult> = emptyList(),
+    val searching: Boolean = false,
+    val error: String? = null,
+    val subscribed: Set<String> = emptySet(),
+    val pending: Set<String> = emptySet(),
+) {
+    /** A pasted feed URL instead of a search term. */
+    val isUrl: Boolean get() = query.trim().let { it.startsWith("http://") || it.startsWith("https://") }
+}
+
+@OptIn(FlowPreview::class)
+@HiltViewModel
+class DiscoverViewModel
+    @Inject
+    constructor(
+        private val search: ITunesSearch,
+        private val sync: FeedSync,
+        podcasts: PodcastRepository,
+    ) : ViewModel() {
+        private val ui = MutableStateFlow(DiscoverState())
+
+        val state: StateFlow<DiscoverState> =
+            combine(ui, podcasts.observeLibrary().map { l -> l.map { it.podcast.feedUrl }.toSet() }) { s, subs ->
+                s.copy(subscribed = subs)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverState())
+
+        init {
+            viewModelScope.launch {
+                ui.map { it.query.trim() }.distinctUntilChanged().debounce(400).collect { q ->
+                    if (q.length < 2 || q.startsWith("http")) {
+                        ui.value = ui.value.copy(results = emptyList(), searching = false, error = null)
+                        return@collect
+                    }
+                    ui.value = ui.value.copy(searching = true, error = null)
+                    ui.value =
+                        try {
+                            ui.value.copy(results = search.search(q), searching = false)
+                        } catch (_: IOException) {
+                            ui.value.copy(searching = false, error = "Search failed. Check your connection.")
+                        }
+                }
+            }
+        }
+
+        fun setQuery(q: String) {
+            ui.value = ui.value.copy(query = q)
+        }
+
+        fun subscribe(
+            feedUrl: String,
+            onDone: (String, String?) -> Unit,
+        ) = viewModelScope.launch {
+            ui.value = ui.value.copy(pending = ui.value.pending + feedUrl)
+            val r = sync.subscribe(feedUrl)
+            ui.value = ui.value.copy(pending = ui.value.pending - feedUrl)
+            when (r) {
+                is SubscribeResult.Subscribed -> onDone("Following", r.podcastId)
+                is SubscribeResult.AlreadySubscribed -> onDone("Already following", r.podcastId)
+                is SubscribeResult.Failed -> onDone("Couldn't add podcast: ${r.reason}", null)
+            }
+        }
+    }
+
+/** Discover (prototype `discover()`): iTunes search, paste a feed URL, import OPML. Search only, no recommendations. */
+@Composable
+fun DiscoverScreen(
+    onOpenPodcast: (String) -> Unit,
+    vm: DiscoverViewModel = hiltViewModel(),
+    opml: OpmlViewModel = hiltViewModel(),
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    // the text lives in the UI (a round trip through the view model would drop fast keystrokes)
+    var query by rememberSaveable { mutableStateOf(state.query) }
+    val progress by opml.progress.collectAsStateWithLifecycle()
+    val toast = LocalToaster.current
+    val resolver = LocalContext.current.contentResolver
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { opml.importFile(resolver, it, toast) }
+        }
+    val subscribe = { url: String ->
+        vm.subscribe(url) { msg, id ->
+            toast(msg)
+            id?.let(onOpenPodcast)
+        }
+    }
+    DiscoverContent(
+        state = state,
+        query = query,
+        onQuery = {
+            query = it
+            vm.setQuery(it)
+        },
+        progress = progress,
+        onImport = { picker.launch(arrayOf("*/*")) },
+        onSubscribe = { subscribe(it) },
+        onOpenPodcast = onOpenPodcast,
+    )
+}
+
+@Composable
+internal fun DiscoverContent(
+    state: DiscoverState,
+    query: String,
+    onQuery: (String) -> Unit,
+    progress: String?,
+    onImport: () -> Unit,
+    onSubscribe: (String) -> Unit,
+    onOpenPodcast: (String) -> Unit,
+) {
+    val c = PodstashTheme.colors
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = LocalChromePadding.current) {
+        item { TopBar("Discover") }
+        item {
+            Row(
+                Modifier.padding(
+                    horizontal = 16.dp,
+                ).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(PsIcon.Search, size = 20.dp, tint = c.textSecondary)
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) PsText("Search podcasts or paste RSS URL", color = c.textSecondary, maxLines = 1)
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQuery,
+                        singleLine = true,
+                        textStyle = PodstashTheme.type.body.copy(color = c.text),
+                        cursorBrush = SolidColor(c.accent),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { if (state.isUrl) onSubscribe(query.trim()) }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    Icon(
+                        PsIcon.Close,
+                        size = 20.dp,
+                        tint = c.textSecondary,
+                        modifier = Modifier.clickable { onQuery("") },
+                    )
+                }
+            }
+        }
+        item {
+            Box(Modifier.padding(top = 8.dp)) {
+                MenuRow(PsIcon.File, progress ?: "Import OPML", {
+                    if (progress ==
+                        null
+                    ) {
+                        onImport()
+                    }
+                }, chevron = true)
+            }
+        }
+        when {
+            state.isUrl -> {
+                item {
+                    val url = state.query.trim()
+                    SectionTitle("Feed URL")
+                    ResultRow(
+                        SearchResult(url.substringAfter("://").substringBefore('/'), url, url, null, null),
+                        url in state.subscribed,
+                        url in state.pending,
+                    ) { onSubscribe(url) }
+                }
+            }
+
+            state.searching -> {
+                item { PsText("Searching…", color = c.textSecondary, modifier = Modifier.padding(16.dp)) }
+            }
+
+            state.error != null -> {
+                item { PsText(state.error!!, color = c.textSecondary, modifier = Modifier.padding(16.dp)) }
+            }
+
+            state.query.length >= 2 && state.results.isEmpty() -> {
+                item { PsText("No podcasts found", color = c.textSecondary, modifier = Modifier.padding(16.dp)) }
+            }
+
+            state.results.isNotEmpty() -> {
+                item { SectionTitle("Results") }
+                items(state.results, key = { it.feedUrl }) { r ->
+                    ResultRow(r, r.feedUrl in state.subscribed, r.feedUrl in state.pending) {
+                        if (r.feedUrl in state.subscribed) onOpenPodcast(StableIds.podcastId(r.feedUrl)) else onSubscribe(r.feedUrl)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(
+    r: SearchResult,
+    subscribed: Boolean,
+    pending: Boolean,
+    onClick: () -> Unit,
+) {
+    val c = PodstashTheme.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).bottomBorder(c.divider).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Artwork(
+            r.title,
+            (r.title.hashCode() % 360).toFloat(),
+            imageUrl = r.artworkUrl,
+            cornerRadius = Radius.artSm,
+            titleSize = 7.sp,
+            modifier = Modifier.width(56.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            PsText(r.title, style = PodstashTheme.type.bodyStrong, maxLines = 2)
+            PsText(
+                listOfNotNull(
+                    r.author.takeIf {
+                        it.isNotBlank()
+                    },
+                    r.genre,
+                ).joinToString(" · "),
+                style = PodstashTheme.type.label,
+                color = c.textSecondary,
+                maxLines = 1,
+            )
+        }
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).background(if (subscribed) c.success else c.surfaceRaised),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (subscribed) {
+                    PsIcon.Check
+                } else if (pending) {
+                    PsIcon.Clock
+                } else {
+                    PsIcon.Plus
+                },
+                size = 18.dp,
+                tint = if (subscribed) c.onSuccess else c.accent,
+            )
+        }
+    }
+}
