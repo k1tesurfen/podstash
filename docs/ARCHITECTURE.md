@@ -264,3 +264,5 @@ Decisions made while implementing, with the reason. Versions live in `gradle/lib
 | 2026-12-06 | Auto-advance doesn't stream on a metered network when "Warn on mobile data" is on; the next episode loads paused and is queued for download | The warning can't be asked from the lock screen |
 | 2026-12-06 | Durations come from the player once loaded, not from the feed | Feeds with dynamic ad insertion report wrong durations (seen: 20:18 in the feed, 24:12 actual) |
 | 2026-12-06 | A listening session is closed on pause/finish/episode switch and every 10 min of playback; buffering after a seek doesn't split it | Stats survive a crash with at most 10 min lost; skips while paused are logged too |
+| 2026-12-06 | Cleartext (http) traffic allowed app-wide | Real feeds serve artwork and audio over http (BBC, Hardcore History). Blocking it broke covers on the phone |
+| 2026-12-06 | Import cutoff title matching ignores case, whitespace and typographic quotes/dashes | Feeds write ’ and – where people type ' and - (two of the architect's markings failed otherwise) |

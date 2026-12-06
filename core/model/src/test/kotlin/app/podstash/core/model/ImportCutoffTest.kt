@@ -41,8 +41,12 @@ class ImportCutoffTest {
     }
 
     @Test fun `title cutoff ignores typographic quotes and dashes`() {
-        val eps = listOf(ep("a", day(1), title = "Finding Mexico City\u2019s real death toll"), ep("b", day(2), title = "Part one \u2013 the start"))
-        assertThat(ImportCutoff.ByTitle("Finding Mexico City's real death toll").episodesToMarkPlayed(eps, ZoneOffset.UTC)).containsExactly("a")
+        val eps = listOf(
+            ep("a", day(1), title = "Finding Mexico City\u2019s real death toll"),
+            ep("b", day(2), title = "Part one \u2013 the start"),
+        )
+        val curly = ImportCutoff.ByTitle("Finding Mexico City's real death toll")
+        assertThat(curly.episodesToMarkPlayed(eps, ZoneOffset.UTC)).containsExactly("a")
         assertThat(ImportCutoff.ByTitle("Part one - the start").episodesToMarkPlayed(eps, ZoneOffset.UTC)).containsExactly("a", "b")
     }
 
