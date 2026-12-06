@@ -23,7 +23,16 @@ import java.time.Instant
 @Config(sdk = [37])
 class RepositoryTest : DbTestBase() {
     private val podcasts by lazy { PodcastRepository(db, files, clock) }
-    private val episodes by lazy { EpisodeRepository(db, files, clock) }
+    private val episodes by lazy {
+        EpisodeRepository(
+            db,
+            files,
+            clock,
+            object : app.podstash.core.data.sync.DownloadScheduler {
+                override suspend fun schedule() = Unit
+            },
+        )
+    }
     private val queue by lazy { QueueRepository(db, clock) }
     private val stats by lazy { StatsRepository(db, clock) }
 

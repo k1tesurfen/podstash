@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.work.runtime)
     implementation(libs.androidx.hilt.work)
+    implementation(libs.media3.session)
+    implementation(libs.media3.common)
     ksp(libs.androidx.hilt.compiler)
     testImplementation(project(":core:testing"))
 }

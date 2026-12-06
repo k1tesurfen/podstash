@@ -5,6 +5,7 @@ import app.podstash.core.data.db.PodstashDatabase
 import app.podstash.core.data.db.toEntity
 import app.podstash.core.data.db.toModel
 import app.podstash.core.data.db.withSettingsFrom
+import app.podstash.core.data.sync.DownloadScheduler
 import app.podstash.core.model.DownloadState
 import app.podstash.core.model.Episode
 import app.podstash.core.model.EpisodeItem
@@ -87,6 +88,7 @@ class EpisodeRepository
         private val db: PodstashDatabase,
         private val files: EpisodeFiles,
         private val clock: Clock,
+        private val downloads: DownloadScheduler,
     ) {
         private val dao get() = db.episodeDao()
 
@@ -165,6 +167,15 @@ class EpisodeRepository
                 files.partFileFor(row.id).delete()
                 dao.setDownload(row.id, DownloadState.NONE, null, 0, now)
             }
+        }
+
+        /** Queue episodes for download (e.g. when streaming is off and the user taps play). */
+        suspend fun requestDownload(ids: Collection<String>) {
+            val now = clock.millis()
+            dao.getAll(ids.toList()).filter { it.downloadState in setOf(DownloadState.NONE, DownloadState.FAILED) }.forEach {
+                dao.setDownload(it.id, DownloadState.QUEUED, null, 0, now)
+            }
+            downloads.schedule()
         }
 
         /** Settings → Storage → Delete all downloads: episodes stay unplayed and download again on demand. */

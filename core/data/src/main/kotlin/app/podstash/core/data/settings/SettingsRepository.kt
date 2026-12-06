@@ -36,6 +36,13 @@ class SettingsRepository
             }
         }
 
+        /** Episode loaded in the player when the app was last running (restored paused on next start). */
+        suspend fun lastEpisodeId(): String? = store.data.first()[LAST_EPISODE]
+
+        suspend fun setLastEpisodeId(id: String?) {
+            store.edit { if (id == null) it.remove(LAST_EPISODE) else it[LAST_EPISODE] = id }
+        }
+
         private object K {
             val speed = floatPreferencesKey("playback.speed")
             val trim = stringPreferencesKey("playback.trimSilence")
@@ -130,6 +137,8 @@ class SettingsRepository
             this[K.refresh] = s.refreshIntervalMinutes
         }
     }
+
+private val LAST_EPISODE = stringPreferencesKey("playback.lastEpisodeId")
 
 private inline fun <reified E : Enum<E>> enumOr(
     raw: String?,

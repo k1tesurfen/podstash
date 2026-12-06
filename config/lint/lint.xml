@@ -5,4 +5,6 @@
   <issue id="NewerVersionAvailable" severity="ignore" />
   <issue id="AndroidGradlePluginVersion" severity="ignore" />
   <issue id="ObsoleteLintCustomCheck" severity="ignore" />
+  <!-- Media3 "unstable" APIs (custom audio chain, renderers) are used deliberately; versions are pinned. -->
+  <issue id="UnsafeOptInUsageError" severity="ignore" />
 </lint>
