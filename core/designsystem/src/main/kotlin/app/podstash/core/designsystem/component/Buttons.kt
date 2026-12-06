@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -79,21 +80,52 @@ fun RoundButton(
     }
 }
 
-/** `.ep .playcircle`: 42 dp accent ring with a play glyph (episode rows). */
+/**
+ * `.ep .playcircle`: 42 dp accent ring with a play glyph (episode rows). With [progress] (a started episode) the ring
+ * becomes a progress ring: a faint full circle with the listened part in accent, starting at the top.
+ */
 @Composable
 fun PlayCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     playing: Boolean = false,
-    contentDescription: String = "Play",
+    contentDescription: String = if (playing) "Pause" else "Play",
+    progress: Float? = null,
 ) {
     val accent = PodstashTheme.colors.accent
+    val track = PodstashTheme.colors.divider
     Box(
         modifier =
             modifier
                 .size(42.dp)
                 .clip(CircleShape)
-                .border(2.dp, accent, CircleShape)
+                .then(
+                    if (progress == null) {
+                        Modifier.border(2.dp, accent, CircleShape)
+                    } else {
+                        Modifier.drawBehind {
+                            val stroke = 2.5.dp.toPx()
+                            val inset = stroke / 2
+                            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+                            val style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
+                            drawArc(track, 0f, 360f, false, topLeft, arcSize, style = style)
+                            drawArc(
+                                accent,
+                                -90f,
+                                360f * progress.coerceIn(0.03f, 1f),
+                                false,
+                                topLeft,
+                                arcSize,
+                                style =
+                                    androidx.compose.ui.graphics.drawscope.Stroke(
+                                        stroke,
+                                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                    ),
+                            )
+                        }
+                    },
+                )
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,

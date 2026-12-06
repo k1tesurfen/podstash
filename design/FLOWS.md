@@ -65,6 +65,7 @@ global effects; turning it off drops the podcast's own effects. Same data as the
 - **Rewind on resume:** none after < 10 s, 3 s after < 1 min, 10 s after < 10 min, 20 s after < 1 h, 30 s after longer (also after phone calls).
 - **Sleep timer:** the last 5 s fade out. Auto restart if you resume within 5 min. Shaking restarts a running or just-expired timer.
 - **Playing another episode** while one is playing puts the interrupted one at the top of Up Next.
+- **Started episodes stay visible:** an episode only counts as played when it ends (or you scrub into its last 10 s). Until then it stays in the podcast's list, including the one in the player: its play button carries a progress ring (pause while it plays), and an Up Next icon shows when it is queued or playing. Started episodes in Up Next show "… left" and a thin progress bar.
 - **Finishing while paused** (scrub to end): the next episode starts playing.
 - **Effects scope:** switching to *This podcast* copies the current global effects into the podcast; switching back to *All podcasts* drops the podcast's own effects.
 

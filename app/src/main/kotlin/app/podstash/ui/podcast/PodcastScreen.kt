@@ -189,6 +189,8 @@ fun PodcastContent(
                         e = e,
                         selecting = state.selecting,
                         selected = e.id in state.selection,
+                        playing = state.playing && e.id == state.playingId,
+                        queued = e.id in state.queued,
                         onClick = { if (state.selecting) actions.toggleSelect(e.id) else actions.openEpisode(e) },
                         onLongClick = { if (!state.selecting) actions.longPress(e.id) },
                         onPlay = { onPlay(e.id) },
@@ -394,6 +396,8 @@ fun EpisodeRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onPlay: () -> Unit,
+    playing: Boolean = false,
+    queued: Boolean = false,
 ) {
     val c = PodstashTheme.colors
     Row(
@@ -417,6 +421,7 @@ fun EpisodeRow(
                 modifier = Modifier.padding(vertical = 2.dp),
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (queued) Icon(PsIcon.UpNext, size = 18.dp, tint = c.accent)
                 if (e.isDownloaded) Icon(PsIcon.Downloaded, size = 18.dp, tint = c.success)
                 PsText(
                     when {
@@ -429,7 +434,13 @@ fun EpisodeRow(
                 )
             }
         }
-        if (!selecting) PlayCircleButton(onPlay)
+        if (!selecting) {
+            PlayCircleButton(
+                onPlay,
+                playing = playing,
+                progress = if (!e.isPlayed && e.positionMs > 0 && e.durationMs > 0) e.positionMs.toFloat() / e.durationMs else null,
+            )
+        }
     }
 }
 

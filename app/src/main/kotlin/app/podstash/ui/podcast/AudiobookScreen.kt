@@ -258,7 +258,11 @@ private fun ChapterRow(
                 color = c.textSecondary,
             )
         }
-        PlayCircleButton(onPlay)
+        PlayCircleButton(
+            onPlay,
+            playing = playing,
+            progress = if (!e.isPlayed && e.positionMs > 0 && e.durationMs > 0) e.positionMs.toFloat() / e.durationMs else null,
+        )
     }
 }
 

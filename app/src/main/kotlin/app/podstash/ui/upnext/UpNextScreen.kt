@@ -245,13 +245,26 @@ fun QueueRow(
         )
         Column(Modifier.weight(1f)) {
             PsText(item.episode.title, style = PodstashTheme.type.bodyStrong, maxLines = 1)
+            val e = item.episode
+            val started = !e.isPlayed && e.positionMs > 0 && e.durationMs > 0
             PsText(
-                "${item.podcastTitle} · ${Format.minutes(item.episode.durationMs - item.episode.positionMs)}",
+                "${item.podcastTitle} · ${Format.minutes(e.durationMs - e.positionMs)}${if (started) " left" else ""}",
                 style = PodstashTheme.type.label,
                 color = c.textSecondary,
                 maxLines = 1,
                 modifier = Modifier.padding(top = 2.dp),
             )
+            if (started) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .width(96.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                        .background(c.divider),
+                ) {
+                    app.podstash.core.designsystem.component.ProgressLine(e.positionMs.toFloat() / e.durationMs, c.accent)
+                }
+            }
         }
         if (handle != null) Icon(PsIcon.Grip, tint = c.textTertiary, modifier = handle.padding(4.dp))
     }

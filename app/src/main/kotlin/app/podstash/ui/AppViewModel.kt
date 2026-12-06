@@ -91,6 +91,11 @@ class AppViewModel
             episodeId: String,
             confirmMetered: Boolean = false,
         ) = viewModelScope.launch {
+            // the row's button shows pause while its episode plays
+            if (nowPlaying.value.episodeId == episodeId && nowPlaying.value.playing) {
+                engine.pause()
+                return@launch
+            }
             when (val r = engine.play(episodeId, confirmMetered)) {
                 PlayResult.Started -> if (settings.value.autoOpenPlayer) _openPlayer.trySend(Unit)
                 PlayResult.NeedsMeteredConfirmation -> _meteredPrompt.value = episodeId

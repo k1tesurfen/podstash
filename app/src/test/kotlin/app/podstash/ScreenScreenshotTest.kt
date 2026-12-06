@@ -209,7 +209,15 @@ abstract class ScreenScreenshotTest(
 
     private val podcastState: PodcastState
         get() {
-            val eps = f.episodes()
+            // first episode playing (in Up Next, progress ring), second started earlier and queued
+            val eps =
+                f.episodes().mapIndexed { i, e ->
+                    when (i) {
+                        0 -> e.copy(playState = app.podstash.core.model.PlayState.IN_PROGRESS, positionMs = e.durationMs / 3)
+                        1 -> e.copy(playState = app.podstash.core.model.PlayState.IN_PROGRESS, positionMs = e.durationMs * 3 / 4)
+                        else -> e
+                    }
+                }
             return PodcastState(
                 f.podcasts[0],
                 eps,
@@ -218,10 +226,18 @@ abstract class ScreenScreenshotTest(
                 },
                 eps.count { it.isPlayed },
                 nextEpisodeHint = "Next episode Wednesday",
+                playingId = eps[0].id,
+                playing = true,
+                queued = setOf(eps[0].id, eps[1].id),
             )
         }
 
     @Test fun podcast() = snap("screen_podcast", Tab.LIBRARY) { PodcastContent(podcastState, {}, {}, {}, NoPodcastActions) }
+
+    @Test fun podcastPlaying() =
+        snap("screen_podcast_playing", Tab.LIBRARY) {
+            PodcastContent(podcastState.copy(detailsExpanded = false), {}, {}, {}, NoPodcastActions)
+        }
 
     @Test fun podcastMultiSelect() =
         snap("screen_podcast_select", Tab.LIBRARY) {
@@ -288,7 +304,21 @@ abstract class ScreenScreenshotTest(
 
     // ---- other tabs
 
-    @Test fun upNext() = snap("screen_upnext", Tab.UP_NEXT) { UpNextContent(f.nowPlaying, f.queue, {}, {}, {}, {}) }
+    @Test fun upNext() =
+        snap("screen_upnext", Tab.UP_NEXT) {
+            // the second item was started earlier: thin progress bar
+            val queue =
+                f.queue.mapIndexed { i, q ->
+                    if (i ==
+                        1
+                    ) {
+                        q.copy(episode = q.episode.copy(positionMs = q.episode.durationMs / 2))
+                    } else {
+                        q
+                    }
+                }
+            UpNextContent(f.nowPlaying, queue, {}, {}, {}, {})
+        }
 
     @Test fun upNextEmpty() = snap("screen_upnext_empty", Tab.UP_NEXT) { UpNextContent(f.nowPlaying, emptyList(), {}, {}, {}, {}) }
 

@@ -44,6 +44,8 @@ data class PodcastState(
     /** The episode/chapter loaded in the player, and whether it is playing right now. */
     val playingId: String? = null,
     val playing: Boolean = false,
+    /** Episodes in Up Next (row icon). */
+    val queued: Set<String> = emptySet(),
 ) {
     val selecting: Boolean get() = selection.isNotEmpty()
 }
@@ -67,9 +69,16 @@ class PodcastViewModel
         private val ui = MutableStateFlow(PodcastState())
 
         val state: StateFlow<PodcastState> =
-            combine(podcasts.observe(podcastId), episodes.observeForPodcast(podcastId), ui, engine.state) { p, eps, u, now ->
+            combine(
+                podcasts.observe(podcastId),
+                episodes.observeForPodcast(podcastId),
+                ui,
+                engine.state,
+                queue.observeIds(),
+            ) { p, eps, u, now, queueIds ->
                 val playingId = now.episodeId
-                val all = eps.filter { it.id != playingId }
+                // the episode in the player stays in the list (with its progress); it is only played once it's finished
+                val all = eps
                 val q = u.query.trim().lowercase()
                 u.copy(
                     podcast = p,
@@ -82,6 +91,7 @@ class PodcastViewModel
                     continueChapter = if (p?.isAudiobook == true) Audiobook.continueChapter(eps) else null,
                     playingId = playingId,
                     playing = now.playing,
+                    queued = queueIds.toSet() + listOfNotNull(playingId),
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PodcastState())
 
