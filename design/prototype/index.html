@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>podstash prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="../review/review.css">
+  <script src="../review/review.js"></script>
+</head>
+<body>
+  <aside class="bench" data-rv-ignore>
+    <h2>podstash prototype</h2>
+    <p>Click through it like the real app. Press <kbd>R</kbd> for review mode, then click any element to remove or comment on it. <kbd>H</kbd> shows removed elements again.</p>
+    <div class="group">
+      <div class="group-title">Screens</div>
+      <button class="goto" data-goto="library">Podcasts (library)</button>
+      <button class="goto" data-goto="podcast">Podcast page</button>
+      <button class="goto" data-goto="select">Podcast page: multi-select</button>
+      <button class="goto" data-goto="player">Full player</button>
+      <button class="goto" data-goto="effects">Playback effects sheet</button>
+      <button class="goto" data-goto="upnext">Up Next (queue)</button>
+      <button class="goto" data-goto="discover">Discover / add podcast</button>
+      <button class="goto" data-goto="profile">Profile</button>
+      <button class="goto" data-goto="stats">Stats</button>
+      <button class="goto" data-goto="settings">Settings</button>
+      <button class="goto" data-goto="lockscreen">Lock screen controls</button>
+    </div>
+    <p>Long-press an episode row for multi-select. Drag a scrubber to the very end to finish an episode.</p>
+  </aside>
+  <div class="phone"><div id="app"></div></div>
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

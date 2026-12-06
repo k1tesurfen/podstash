@@ -1,0 +1,216 @@
+# podstash — Architecture & Stack
+
+Status: agreed 2026-12-06. This document is the source of truth for technical decisions.
+Change it deliberately (and note why) rather than drifting away from it in code.
+
+## 1. Product summary
+
+A personal, Android-only podcast player, built to the architect's exact taste.
+The architect makes the decisions; an AI agent implements everything.
+
+**Core idea:** subscribe to free RSS feeds → new episodes download automatically →
+they land in the queue according to per-podcast rules → play with silence trimming
+and speed adjustment → once played, the file is deleted and the episode stays
+marked as played.
+
+### Goals (v1)
+- Look and feel exactly like the agreed HTML design prototype (`/design`). **Nothing Material, nothing "Android-y".**
+- Reliable background feed refresh and auto-download.
+- High-quality playback effects: speed, trim silence (Mild / Medium / Max), volume boost.
+- Fast "clear the pile" workflow from the lock screen (see §4.4).
+
+### Non-goals (v1)
+- No backend / server, no account, no cloud backup.
+- No Chromecast, no home-screen widget.
+- No previous/next-episode buttons anywhere (deliberate).
+- No Android Auto and no Wear OS app yet, but the architecture is prepared for both (§8).
+- No paid / private feeds.
+- No playlists (the Up Next queue is the only list), no folders, no starring, no bookmarks, no sharing,
+  no new-episode notifications, no recommendations (design review round 1, see `design/DECISIONS.md`).
+
+## 2. Devices & SDK levels
+
+| | |
+|---|---|
+| Phone | Nothing Phone 3, Nothing OS 5 (Android 17) |
+| Watch (future) | OnePlus Watch 2R (Wear OS) |
+| `minSdk` | 33 (Android 13) for all modules, so `:core:*` can be reused on Wear OS |
+| `targetSdk` / `compileSdk` | latest stable |
+
+## 3. Stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Language | **Kotlin** (latest stable) | Coroutines + Flow for all async work |
+| Build | **Gradle, Kotlin DSL**, version catalog (`gradle/libs.versions.toml`), convention plugins in `build-logic/` | All versions pinned in the catalog. CI must be green from the first commit |
+| UI | **Jetpack Compose without Material**: `compose.foundation`, `compose.ui`, `compose.animation` only | `androidx.compose.material*` is **forbidden** in every module, enforced by a build check (dependency guard) |
+| Design system | `:core:designsystem`: our own theme (colors, type, shapes, spacing, motion) via `CompositionLocal`s plus our own components (buttons, toggles, segmented controls, sheets, sliders, tabs) | Tokens are generated or transcribed from `design/tokens` (§6) |
+| Navigation | Navigation 3 (Compose) | Fully custom transitions |
+| Playback | **AndroidX Media3**: ExoPlayer + **`MediaLibraryService`** + `MediaSession` | `MediaLibraryService` (not `MediaSessionService`) so Android Auto browsing can be added later |
+| Silence trimming | Custom Media3 `AudioProcessor`, based on Media3's `SilenceSkippingAudioProcessor`, with three tuned presets | Counts the time saved for stats |
+| Speed | Media3 `PlaybackParameters` (Sonic, keeps pitch) | 0.5x–3.0x in 0.1 steps |
+| Volume boost | `LoudnessEnhancer` attached to the audio session, or a small compressor `AudioProcessor` | Decide during implementation based on how it sounds |
+| Persistence | **Room** (SQLite) for domain data; **DataStore (Preferences)** for global settings | Schema exported to `schemas/`, migrations tested |
+| Networking | **OkHttp** | Conditional GET (ETag / Last-Modified) for feeds |
+| Feed parsing | Our own streaming parser on `XmlPullParser` (RSS 2.0, iTunes namespace, Podcasting 2.0 tags where useful, OPML) | Full control over edge cases and our custom OPML attribute (§4.6) |
+| Serialization | kotlinx.serialization | iTunes Search API responses, OPML extras |
+| Discovery | **iTunes Search API** (free, no key) | Search only, no recommendations |
+| Images | **Coil 3** | Disk cache for cover art |
+| Background work | **WorkManager** | Periodic feed refresh, downloads, cleanup |
+| DI | **Hilt** | |
+| Testing | JUnit 5 / JUnit 4 (Robolectric), **Turbine**, **Robolectric**, **Roborazzi** screenshot tests, Room migration tests | Screenshot tests are mandatory for every screen and design-system component |
+| Static analysis | ktlint (formatting), detekt, Android Lint | Run in CI |
+| CI / CD | **GitHub Actions** + **Gradle Play Publisher** → **Google Play internal testing track** | A tagged commit leads to a signed `.aab` uploaded to the internal track |
+| Signing | Play App Signing; upload key stored as a GitHub Actions secret | Never committed |
+
+### Tooling workflow
+- The agent works entirely from the CLI: `./gradlew` (build, test, screenshots), `adb` over Wireless Debugging to the real phone (`install`, `logcat`, `screencap`, `uiautomator dump`, `dumpsys media_session`, `dumpsys jobscheduler`), and a headless emulator when no phone is connected.
+- Android Studio is installed for the SDK/emulator/JDK and used for what it does best: Profiler (memory, battery), the interactive debugger for hard bugs, and Compose previews.
+
+## 4. Behaviour (domain rules)
+
+### 4.1 Episode lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Discovered: feed refresh
+    Discovered --> Played: older than import cutoff (§4.6)
+    Discovered --> New
+    New --> Queued: auto-queue rule (§4.2)
+    New --> Downloaded: auto-download
+    Queued --> Downloaded: auto-download
+    Downloaded --> InProgress: playback starts
+    InProgress --> Played: finished (§4.4) / marked played
+    New --> Played: marked played
+    Played --> [*]: file deleted, removed from queue, state kept
+```
+
+- **Played** means: playback state `PLAYED`, removed from the queue, local file deleted, metadata kept forever (so it never shows up as new again).
+- Marking an episode as unplayed is allowed. It re-downloads on demand.
+- "Mark this and all older as played" is available on any episode.
+
+### 4.2 Auto-queue
+Per podcast, one of:
+- `TOP`: new episodes are inserted at the top of the queue (they play next). Example: daily news.
+- `BOTTOM`: new episodes are appended to the end of the queue.
+- `OFF`: not queued automatically.
+
+Several new episodes from one refresh are inserted in release order (oldest first).
+
+### 4.3 Settings precedence
+Every playback setting has a **global default** and an optional **per-podcast override**
+(the "All podcasts / This podcast" switch):
+speed, trim-silence level (off / mild / medium / max), volume boost, skip-back seconds,
+skip-forward seconds, auto-download on/off.
+Resolution: `podcast override ?: global default`.
+
+**Auto skipping (per podcast only, v1):** skip the first *X* seconds (intro) and the last *Y* seconds (outro).
+- Intro: playback of a fresh episode starts at *X*.
+- Outro: reaching `duration − Y` counts as finished (§4.4).
+- Both are recorded as `autoSkippedMs` for the stats.
+
+### 4.4 Finishing an episode
+- An episode counts as finished when playback ends **or** the position is moved to within the
+  last *N* seconds (default 10 s, configurable) and stays there, or playback continues from there.
+  This makes "drag the lock-screen scrubber to the end" work as a quick skip.
+- On finish: mark played → remove from queue → delete file → start the next queue item automatically.
+
+### 4.5 System media controls (lock screen / notification shade)
+Exposed through the Media3 `MediaSession` with custom command buttons:
+- skip back / skip forward (per-podcast seconds) in the slots where previous/next normally go,
+- play/pause, seekable scrubber.
+- **No** previous/next-episode commands, no speed or star actions.
+- The OS owns the card's layout (play/pause always takes the large slot); the app only chooses the actions.
+
+### 4.6 Import (OPML)
+- Import OPML exported from Pocket Casts (or any app).
+- Optional custom attribute per podcast to set the played cutoff:
+
+  ```xml
+  <opml xmlns:podstash="https://podstash.app/ns/1.0" version="2.0">
+    <body>
+      <outline type="rss" text="More or Less" xmlUrl="https://…"
+               podstash:playedThrough="2026-11-30" />
+      <!-- or: podstash:playedThroughTitle="Episode title" -->
+    </body>
+  </opml>
+  ```
+
+  Episodes released on or before the cutoff are marked played; newer ones stay unplayed.
+- The same cutoff can be set in the app per podcast after import.
+- Other apps ignore the unknown attribute, so the file stays valid OPML.
+
+### 4.7 Feed refresh & downloads
+- Periodic refresh via WorkManager (default every 1 h; 15 min is the platform minimum) plus pull-to-refresh.
+- Conditional GET; parse only changed feeds.
+- Auto-download of new episodes, with a configurable "unmetered network only" constraint.
+- Downloads use a long-running foreground worker with a progress notification.
+- Watch out for OEM background restrictions on Nothing OS; verify on the real device.
+
+### 4.8 Unsubscribing
+Unsubscribing deletes every downloaded file of that podcast, removes its episodes from the queue and
+forgets the feed. Listening history stays in the stats tables so yearly totals stay correct.
+
+### 4.9 Statistics
+Statistics are a first-class feature (architect's priority). They can't be reconstructed afterwards,
+so **listening events are logged from the first release**:
+- total time listened, per day (activity heatmap), per podcast,
+- time saved by: manual skipping, variable speed, trim silence, auto skipping (intro/outro),
+- a yearly review ("Playback"-style) generated from the event log (planned for v1.x).
+
+## 5. Module layout
+
+```
+:app                    Phone UI (screens, navigation), Hilt entry point
+:core:model             Pure Kotlin domain models & rules (no Android deps)
+:core:data              Room DB, DataStore, repositories, WorkManager workers
+:core:feed              OkHttp client, RSS/OPML parsing, iTunes Search
+:core:playback          MediaLibraryService, ExoPlayer setup, audio processors, queue/finish logic
+:core:designsystem      Theme, tokens, custom components (no Material)
+:core:testing           Fakes, test fixtures, sample feeds
+build-logic/            Gradle convention plugins
+design/                 HTML prototype, tokens, flow spec, review tool
+```
+
+Later: `:wear` (Compose for Wear OS, standalone), and optionally `server/` (home lab).
+
+### Data model (initial sketch)
+
+| Entity | Key fields |
+|---|---|
+| `Podcast` | `id`, `feedUrl`, `title`, `author`, `artworkUrl`, `description`, `websiteUrl`, `etag`, `lastModified`, `lastRefreshedAt`, `autoQueueMode`, `playedThroughCutoff`, nullable per-podcast overrides (§4.3) |
+| `Episode` | `id` (stable: hash of `feedUrl` + `guid`), `podcastId`, `guid`, `title`, `publishedAt`, `durationMs`, `audioUrl`, `mimeType`, `sizeBytes`, `description`, `chaptersUrl`, `playState` (NEW / IN_PROGRESS / PLAYED), `positionMs`, `downloadState`, `localPath`, `starred`, `playedAt`, `updatedAt` |
+| `QueueEntry` | `episodeId`, `position` |
+| `SkipSegment` | `episodeId`, `startMs`, `endMs`, `kind` (e.g. AD), `source`. **Table exists in v1, filled in v2** |
+| `ListeningSession` | `id`, `episodeId`, `podcastId`, `startedAt`, `endedAt`, `listenedMs` (wall-clock), `contentMs` (audio covered), `savedBySpeedMs`, `savedBySilenceMs`, `skippedMs`, `autoSkippedMs`. The raw event log every stat and the yearly review is derived from |
+| `ListeningDay` | `date`, aggregated totals (cached rollup of `ListeningSession` for fast heatmap / stats screens) |
+
+Every mutable row carries `updatedAt` so a future sync (watch / home-lab server) can merge state.
+
+## 6. Design workflow
+
+1. **HTML/CSS prototype** in `design/prototype/`: clickable, phone-sized, the visual source of truth.
+2. **Review tool** (`design/server.py`): the architect clicks elements in the browser to remove
+   or comment on them. Decisions are written to `design/feedback/feedback.json` (+ `feedback.md`),
+   which the agent reads and applies. See `design/README.md`.
+3. **Tokens** (`design/prototype/tokens.css`): colors, type scale, spacing, radii, motion.
+   Mirrored 1:1 into `:core:designsystem`.
+4. **Flow spec** (`design/FLOWS.md`): behaviour the mock-up can't show (gestures, empty and error states, transitions).
+5. **Translation to Compose**, verified with Roborazzi screenshots that are compared against the prototype.
+
+## 7. Quality gates
+- CI: build, unit tests, Robolectric tests, screenshot verification, ktlint, detekt, Lint, dependency guard (no Material).
+- Every new screen or component ships with screenshot tests.
+- Domain rules (§4) are covered by plain JVM unit tests in `:core:model` / `:core:data`.
+
+## 8. Prepared for later (v2+)
+
+| Feature | What v1 does to prepare |
+|---|---|
+| **Ad skipping** (home-lab server: Whisper transcription + LLM ad detection) | `SkipSegment` table; the player already honours skip segments |
+| **Android Auto** | `MediaLibraryService` with a browsable tree (queue, podcasts) |
+| **Wear OS standalone app** | `:core:*` modules free of phone UI, `minSdk` 33 |
+| **Phone ↔ watch sync** (likely via the home-lab server on the Tailnet) | Stable episode IDs, `updatedAt` on every mutable row |
+| **Optional "keep only newest unplayed" rule for news podcasts** | Auto-queue rules live in one place in `:core:model` |
+| **Yearly review ("Playback"-style)** | `ListeningSession` event log from day one |
+| **Local files with folders** (shown as coloured letter tiles in the library) | To be specified with the architect before implementation |

@@ -33,3 +33,9 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Private design reference screenshots (contain personal data)
+assets/design-screenshots/
+
+# macOS
+.DS_Store

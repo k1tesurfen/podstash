@@ -1,0 +1,56 @@
+/* Review overlay. Deliberately styled differently from the app (yellow/red) so it never reads as part of the design. */
+#rv-root, #rv-root * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+#rv-highlight {
+  position: fixed; pointer-events: none; z-index: 99990; display: none;
+  border: 2px solid #ffd23f; background: rgba(255, 210, 63, .12); border-radius: 4px;
+}
+#rv-tip {
+  position: fixed; pointer-events: none; z-index: 99991; display: none;
+  background: #ffd23f; color: #111; font-size: 12px; font-weight: 600;
+  padding: 3px 7px; border-radius: 4px; white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis;
+}
+#rv-bar {
+  position: fixed; left: 16px; bottom: 16px; z-index: 99995;
+  display: flex; gap: 6px; align-items: center;
+  background: #111; color: #eee; border: 1px solid #444; border-radius: 12px; padding: 6px; font-size: 13px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.5);
+}
+#rv-bar button, #rv-pop button, #rv-panel button {
+  border: 1px solid #555; background: #222; color: #eee; border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer;
+}
+#rv-bar button:hover, #rv-pop button:hover, #rv-panel button:hover { background: #333; }
+#rv-bar button.on { background: #ffd23f; color: #111; border-color: #ffd23f; font-weight: 700; }
+#rv-status { width: 9px; height: 9px; border-radius: 50%; margin: 0 6px; background: #888; }
+#rv-status.ok { background: #3ddc84; }
+#rv-status.off { background: #ff5d5d; }
+#rv-pop {
+  position: fixed; z-index: 99996; width: 340px; display: none;
+  background: #161616; color: #eee; border: 1px solid #555; border-radius: 12px; padding: 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.6); font-size: 13px;
+}
+#rv-pop h4 { margin: 0 0 2px; font-size: 15px; }
+#rv-pop code, #rv-panel code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #ffd23f; }
+#rv-pop .meta { color: #aaa; margin-bottom: 8px; }
+#rv-pop .crumbs { margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 4px; }
+#rv-pop .crumbs button { padding: 2px 6px; font-size: 11px; }
+#rv-pop textarea {
+  width: 100%; min-height: 64px; resize: vertical; background: #0d0d0d; color: #eee;
+  border: 1px solid #444; border-radius: 8px; padding: 8px; font-size: 13px;
+}
+#rv-pop .row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+#rv-pop .danger { background: #5a1414; border-color: #a33; }
+#rv-pop .warn { background: #4d3a05; border-color: #a8801a; }
+#rv-pop .current { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #222; color: #ddd; }
+#rv-panel {
+  position: fixed; left: 16px; bottom: 70px; z-index: 99994; width: 380px; max-height: 70vh; overflow: auto; display: none;
+  background: #161616; color: #eee; border: 1px solid #555; border-radius: 12px; padding: 12px; font-size: 13px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.6);
+}
+#rv-panel h4 { margin: 4px 0 8px; font-size: 13px; color: #aaa; text-transform: uppercase; letter-spacing: .06em; }
+#rv-panel .item { border-top: 1px solid #2c2c2c; padding: 8px 0; display: flex; gap: 8px; align-items: flex-start; }
+#rv-panel .item .grow { flex: 1; min-width: 0; }
+#rv-panel .note { color: #bbb; margin-top: 2px; white-space: pre-wrap; }
+#rv-panel .tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+#rv-panel .tag.remove { background: #5a1414; }
+#rv-panel .tag.comment { background: #4d3a05; }
+body.rv-on [data-id] { cursor: crosshair !important; }
