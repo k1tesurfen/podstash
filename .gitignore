@@ -44,3 +44,5 @@ assets/design-screenshots/
 assets/podcasts_opml.xml
 assets/*.opml
 assets/podstash-opml-picker.html
+# Personal audiobook files (copyrighted media, private feed URLs)
+assets/example audiobook with meta/
