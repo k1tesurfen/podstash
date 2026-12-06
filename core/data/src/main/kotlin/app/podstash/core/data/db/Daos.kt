@@ -16,7 +16,14 @@ interface PodcastDao {
         """
         SELECT p.*,
           (SELECT COUNT(*) FROM episode e WHERE e.podcastId = p.id AND e.playState != 'PLAYED') AS unplayedCount,
-          (SELECT MAX(e.publishedAt) FROM episode e WHERE e.podcastId = p.id) AS latestEpisodeAt
+          (SELECT MAX(e.publishedAt) FROM episode e WHERE e.podcastId = p.id) AS latestEpisodeAt,
+          CASE WHEN p.kind = 'AUDIOBOOK' THEN (SELECT COUNT(*) FROM episode e WHERE e.podcastId = p.id) ELSE 0 END AS episodeCount,
+          CASE WHEN p.kind = 'AUDIOBOOK' THEN (SELECT COALESCE(SUM(e.durationMs), 0) FROM episode e WHERE e.podcastId = p.id)
+            ELSE 0 END AS totalMs,
+          CASE WHEN p.kind = 'AUDIOBOOK' THEN (
+            SELECT COALESCE(SUM(CASE WHEN e.playState = 'PLAYED' THEN e.durationMs
+              WHEN e.positionMs < e.durationMs THEN e.positionMs ELSE e.durationMs END), 0)
+            FROM episode e WHERE e.podcastId = p.id) ELSE 0 END AS listenedMs
         FROM podcast p ORDER BY p.sortIndex, p.title COLLATE NOCASE
         """,
     )
@@ -24,6 +31,13 @@ interface PodcastDao {
 
     @Query("SELECT * FROM podcast ORDER BY sortIndex, title COLLATE NOCASE")
     suspend fun all(): List<PodcastEntity>
+
+    /** Feed podcasts only (refresh, OPML export): audiobooks have no feed. */
+    @Query("SELECT * FROM podcast WHERE kind = 'PODCAST' ORDER BY sortIndex, title COLLATE NOCASE")
+    suspend fun feeds(): List<PodcastEntity>
+
+    @Query("SELECT * FROM podcast WHERE kind = 'AUDIOBOOK' ORDER BY sortIndex, title COLLATE NOCASE")
+    suspend fun audiobooks(): List<PodcastEntity>
 
     @Query("SELECT * FROM podcast WHERE id = :id")
     fun observe(id: String): Flow<PodcastEntity?>
@@ -224,7 +238,7 @@ interface StatsDao {
     @Query("SELECT * FROM listening_day ORDER BY date")
     fun observeDays(): Flow<List<ListeningDayEntity>>
 
-    @Query("SELECT COUNT(DISTINCT podcastId) FROM listening_session")
+    @Query("SELECT COUNT(DISTINCT podcastId) FROM listening_session WHERE audiobook = 0")
     suspend fun podcastsListenedTo(): Int
 
     @Query("SELECT COALESCE(SUM(savedBySilenceMs), 0) FROM listening_session")

@@ -8,6 +8,7 @@ import androidx.room.PrimaryKey
 import app.podstash.core.model.AutoQueueMode
 import app.podstash.core.model.DownloadState
 import app.podstash.core.model.PlayState
+import app.podstash.core.model.PodcastKind
 import app.podstash.core.model.SkipSegmentKind
 import app.podstash.core.model.SkipSegmentSource
 import app.podstash.core.model.TrimSilence
@@ -49,6 +50,12 @@ data class PodcastEntity(
     val lastRefreshError: String? = null,
     val subscribedAt: Long,
     val updatedAt: Long,
+    // schema v3: audiobooks are podcasts of kind AUDIOBOOK (feedUrl is a placeholder, chapters are local files)
+    @ColumnInfo(defaultValue = "PODCAST") val kind: PodcastKind = PodcastKind.PODCAST,
+    @ColumnInfo(defaultValue = "") val narrator: String = "",
+    val series: String? = null,
+    val seriesNumber: Double? = null,
+    val year: Int? = null,
 )
 
 @Entity(
@@ -84,6 +91,8 @@ data class EpisodeEntity(
     /** When this episode first appeared in a refresh (used to tell new releases from back catalogue). */
     val firstSeenAt: Long,
     val updatedAt: Long,
+    /** Audiobook chapters: 1-based position in the book (schema v3). */
+    val chapterNumber: Int? = null,
 )
 
 @Entity(
@@ -144,6 +153,8 @@ data class ListeningSessionEntity(
     val skippedMs: Long,
     val autoSkippedMs: Long,
     val updatedAt: Long,
+    /** Listening to an audiobook chapter (schema v3). */
+    @ColumnInfo(defaultValue = "0") val audiobook: Boolean = false,
 )
 
 /** Cached per-day rollup of listening sessions (local date, yyyy-MM-dd). */
@@ -158,6 +169,8 @@ data class ListeningDayEntity(
     val autoSkippedMs: Long,
     val sessionCount: Int,
     val updatedAt: Long,
+    /** Part of [listenedMs] spent on audiobooks (schema v3). */
+    @ColumnInfo(defaultValue = "0") val audiobookListenedMs: Long = 0,
 )
 
 /** Episode row joined with what list screens need from its podcast. */
@@ -168,11 +181,14 @@ data class EpisodeWithPodcast(
     @ColumnInfo(name = "podcastArtHue") val podcastArtHue: Float?,
 )
 
-/** Library tile: podcast + unplayed count + latest episode date. */
+/** Library tile: podcast + unplayed count + latest episode date (+ book progress for audiobooks). */
 data class PodcastWithCounts(
     @androidx.room.Embedded val podcast: PodcastEntity,
     @ColumnInfo(name = "unplayedCount") val unplayedCount: Int,
     @ColumnInfo(name = "latestEpisodeAt") val latestEpisodeAt: Long?,
+    @ColumnInfo(name = "episodeCount") val episodeCount: Int = 0,
+    @ColumnInfo(name = "totalMs") val totalMs: Long = 0,
+    @ColumnInfo(name = "listenedMs") val listenedMs: Long = 0,
 )
 
 /** Lifetime totals imported from another app (schema v2). One row per source; importing again replaces it. */

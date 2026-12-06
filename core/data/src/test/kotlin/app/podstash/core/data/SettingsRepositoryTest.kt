@@ -45,6 +45,7 @@ class SettingsRepositoryTest {
                     queueLimitAction = QueueLimitAction.ONLY_TOP,
                     libraryLayout = LibraryLayout.LARGE,
                     keepScreenAwake = true,
+                    audiobookPlayback = it.audiobookPlayback.copy(speed = 1.2f, skipBackSec = 30),
                 )
             }
             firstScope.cancel()
@@ -59,5 +60,10 @@ class SettingsRepositoryTest {
             assertThat(s.libraryLayout).isEqualTo(LibraryLayout.LARGE)
             assertThat(s.keepScreenAwake).isTrue()
             assertThat(s.autoplay).isTrue()
+            assertThat(s.audiobookPlayback.speed).isEqualTo(1.2f)
+            assertThat(s.audiobookPlayback.skipBackSec).isEqualTo(30)
+            assertThat(s.audiobookPlayback.trimSilence).isEqualTo(TrimSilence.OFF)
+            // the podcast defaults are separate
+            assertThat(s.playback.skipBackSec).isEqualTo(15)
         }
 }

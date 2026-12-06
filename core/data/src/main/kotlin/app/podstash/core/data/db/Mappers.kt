@@ -1,5 +1,6 @@
 package app.podstash.core.data.db
 
+import app.podstash.core.model.BookProgress
 import app.podstash.core.model.Episode
 import app.podstash.core.model.EpisodeItem
 import app.podstash.core.model.ImportCutoff
@@ -36,6 +37,11 @@ fun PodcastEntity.toModel() =
         lastRefreshError = lastRefreshError,
         subscribedAt = subscribedAt.toInstant(),
         updatedAt = updatedAt.toInstant(),
+        kind = kind,
+        narrator = narrator,
+        series = series,
+        seriesNumber = seriesNumber,
+        year = year,
     )
 
 /** Applies the user-editable fields of [p] onto this row, keeping feed bookkeeping (etag, …). */
@@ -55,6 +61,10 @@ fun PodcastEntity.withSettingsFrom(
     skipForwardSec = p.overrides.skipForwardSec,
     autoDownload = p.overrides.autoDownload,
     artHue = p.artHue ?: artHue,
+    // a feed would overwrite these on the next refresh; books have no feed, so their names are editable in the app
+    title = if (kind == app.podstash.core.model.PodcastKind.AUDIOBOOK) p.title.trim().ifEmpty { title } else title,
+    author = if (kind == app.podstash.core.model.PodcastKind.AUDIOBOOK) p.author.trim() else author,
+    narrator = if (kind == app.podstash.core.model.PodcastKind.AUDIOBOOK) p.narrator.trim() else narrator,
     updatedAt = now,
 )
 
@@ -77,6 +87,7 @@ fun EpisodeEntity.toModel() =
         localPath = localPath,
         playedAt = playedAt?.toInstant(),
         updatedAt = updatedAt.toInstant(),
+        chapterNumber = chapterNumber,
     )
 
 fun Episode.toEntity(
@@ -102,11 +113,23 @@ fun Episode.toEntity(
     playedAt = playedAt?.toEpochMilli(),
     firstSeenAt = firstSeenAt,
     updatedAt = updatedAt.toEpochMilli(),
+    chapterNumber = chapterNumber,
 )
 
 fun EpisodeWithPodcast.toModel() = EpisodeItem(episode.toModel(), podcastTitle, podcastArtworkUrl, podcastArtHue)
 
-fun PodcastWithCounts.toModel() = LibraryItem(podcast.toModel(), unplayedCount, latestEpisodeAt?.toInstant())
+fun PodcastWithCounts.toModel() =
+    LibraryItem(
+        podcast.toModel(),
+        unplayedCount,
+        latestEpisodeAt?.toInstant(),
+        bookProgress =
+            if (podcast.kind == app.podstash.core.model.PodcastKind.AUDIOBOOK) {
+                BookProgress(episodeCount, episodeCount - unplayedCount, totalMs, listenedMs)
+            } else {
+                null
+            },
+    )
 
 fun SkipSegmentEntity.toModel() = SkipSegment(episodeId, startMs, endMs, kind, source)
 
@@ -126,6 +149,7 @@ fun ListeningSession.toEntity(now: Long) =
         skippedMs,
         autoSkippedMs,
         now,
+        audiobook,
     )
 
 fun ListeningSessionEntity.toModel() =
@@ -143,6 +167,7 @@ fun ListeningSessionEntity.toModel() =
         savedBySilenceMs,
         skippedMs,
         autoSkippedMs,
+        audiobook,
     )
 
 fun ListeningDayEntity.toModel() =
@@ -155,6 +180,7 @@ fun ListeningDayEntity.toModel() =
         skippedMs,
         autoSkippedMs,
         sessionCount,
+        audiobookListenedMs,
     )
 
 fun ListeningDay.toEntity(now: Long) =
@@ -168,6 +194,7 @@ fun ListeningDay.toEntity(now: Long) =
         autoSkippedMs,
         sessionCount,
         now,
+        audiobookListenedMs,
     )
 
 fun ImportedStatsEntity.toModel() =

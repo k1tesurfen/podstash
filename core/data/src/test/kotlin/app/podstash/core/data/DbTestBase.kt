@@ -19,6 +19,10 @@ abstract class DbTestBase {
     protected val clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)
     protected val now: Long get() = clock.millis()
     protected val files = EpisodeFiles(ApplicationProvider.getApplicationContext())
+    protected val books =
+        app.podstash.core.data.repository.AudiobookFiles(
+            java.io.File(ApplicationProvider.getApplicationContext<android.content.Context>().filesDir, "audiobooks"),
+        )
 
     @Before
     fun openDb() {

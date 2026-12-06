@@ -30,6 +30,8 @@ data class ListeningSession(
     val savedBySilenceMs: Long,
     val skippedMs: Long,
     val autoSkippedMs: Long,
+    /** Listening to an audiobook chapter (counted everywhere, shown as a split on Stats). */
+    val audiobook: Boolean = false,
 ) {
     val totalSavedMs: Long get() = savedBySpeedMs + savedBySilenceMs + skippedMs + autoSkippedMs
 }
@@ -41,6 +43,7 @@ class SessionAccumulator(
     private val podcastTitle: String,
     private val episodeTitle: String,
     private val startedAt: Instant,
+    private val audiobook: Boolean = false,
 ) {
     private var contentMs = 0.0
     private var silenceMs = 0.0
@@ -96,6 +99,7 @@ class SessionAccumulator(
             savedBySilenceMs = Math.round(silenceMs),
             skippedMs = skippedMs,
             autoSkippedMs = autoSkippedMs,
+            audiobook = audiobook,
         )
     }
 }
@@ -110,6 +114,8 @@ data class ListeningDay(
     val skippedMs: Long = 0,
     val autoSkippedMs: Long = 0,
     val sessionCount: Int = 0,
+    /** Part of [listenedMs] spent on audiobooks. */
+    val audiobookListenedMs: Long = 0,
 ) {
     operator fun plus(s: ListeningSession) =
         copy(
@@ -120,6 +126,7 @@ data class ListeningDay(
             skippedMs = skippedMs + s.skippedMs,
             autoSkippedMs = autoSkippedMs + s.autoSkippedMs,
             sessionCount = sessionCount + 1,
+            audiobookListenedMs = audiobookListenedMs + if (s.audiobook) s.listenedMs else 0,
         )
 
     companion object {
@@ -143,6 +150,8 @@ data class StatsSummary(
     val skippedMs: Long,
     val autoSkippedMs: Long,
     val daysListened: Int,
+    /** Part of [listenedMs] spent on audiobooks ("of which 31 hours audiobooks"). Imported totals are podcasts. */
+    val audiobookListenedMs: Long = 0,
 ) {
     val totalSavedMs: Long get() = savedBySpeedMs.coerceAtLeast(0) + savedBySilenceMs + skippedMs + autoSkippedMs
 
@@ -158,6 +167,7 @@ data class StatsSummary(
             skippedMs = days.sumOf { it.skippedMs } + imported.sumOf { it.skippedMs },
             autoSkippedMs = days.sumOf { it.autoSkippedMs } + imported.sumOf { it.autoSkippedMs },
             daysListened = days.count { it.listenedMs > 0 },
+            audiobookListenedMs = days.sumOf { it.audiobookListenedMs },
         )
     }
 }

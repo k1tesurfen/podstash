@@ -13,8 +13,24 @@ object Lifecycle {
         val deleteFile: Boolean = false,
     )
 
-    /** Finished or marked played: PLAYED, position reset, out of the queue, file deleted, metadata kept forever. */
+    /**
+     * Finished or marked played: PLAYED, position reset, out of the queue, file deleted, metadata kept forever.
+     * Audiobook chapters keep their file until the book is removed (design/AUDIOBOOKS.md).
+     */
     fun markPlayed(
+        episode: Episode,
+        now: Instant,
+    ): Result =
+        if (episode.downloadState == DownloadState.LOCAL) {
+            Result(
+                episode = episode.copy(playState = PlayState.PLAYED, positionMs = 0, playedAt = now, updatedAt = now),
+                removeFromQueue = true,
+            )
+        } else {
+            markPlayedAndDelete(episode, now)
+        }
+
+    private fun markPlayedAndDelete(
         episode: Episode,
         now: Instant,
     ): Result =

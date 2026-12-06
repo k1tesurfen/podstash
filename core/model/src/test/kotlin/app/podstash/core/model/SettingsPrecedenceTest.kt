@@ -101,4 +101,43 @@ class SettingsPrecedenceTest {
         assertThat(o).isEqualTo(PlaybackOverrides(skipForwardSec = 30, autoDownload = false))
         assertThat(o.hasCustomEffects).isFalse()
     }
+
+    @Test fun `audiobooks have their own gentle defaults`() {
+        val d = PlaybackDefaults.AUDIOBOOK
+        assertThat(d.speed).isEqualTo(1.0f)
+        assertThat(d.trimSilence).isEqualTo(TrimSilence.OFF)
+        assertThat(d.volumeBoost).isFalse()
+        assertThat(d.skipBackSec).isEqualTo(15)
+        assertThat(d.skipForwardSec).isEqualTo(30)
+    }
+
+    @Test fun `books fall back to the audiobook defaults, podcasts to the podcast defaults`() {
+        val s = GlobalSettings(playback = PlaybackDefaults(speed = 1.6f, trimSilence = TrimSilence.MAX))
+        val book = podcast("b1").copy(kind = PodcastKind.AUDIOBOOK)
+        val bookEffective = SettingsPrecedence.resolve(s.defaultsFor(book), book)
+        assertThat(bookEffective.speed).isEqualTo(1.0f)
+        assertThat(bookEffective.trimSilence).isEqualTo(TrimSilence.OFF)
+        assertThat(bookEffective.skipForwardSec).isEqualTo(30)
+        val pod = podcast("p1")
+        assertThat(SettingsPrecedence.resolve(s.defaultsFor(pod), pod).speed).isEqualTo(1.6f)
+    }
+
+    @Test fun `a book can override the audiobook defaults`() {
+        val s = GlobalSettings()
+        val book = podcast("b1", overrides = PlaybackOverrides(speed = 1.2f, skipBackSec = 30)).copy(kind = PodcastKind.AUDIOBOOK)
+        val e = SettingsPrecedence.resolve(s.defaultsFor(book), book)
+        assertThat(e.speed).isEqualTo(1.2f)
+        assertThat(e.skipBackSec).isEqualTo(30)
+        assertThat(e.skipForwardSec).isEqualTo(30)
+    }
+
+    @Test fun `editing defaults for a book changes only the audiobook defaults`() {
+        val book = podcast("b1").copy(kind = PodcastKind.AUDIOBOOK)
+        val s = GlobalSettings().withDefaultsFor(book) { it.copy(speed = 1.3f) }
+        assertThat(s.audiobookPlayback.speed).isEqualTo(1.3f)
+        assertThat(s.playback.speed).isEqualTo(PlaybackDefaults().speed)
+        val t = GlobalSettings().withDefaultsFor(podcast("p1")) { it.copy(speed = 1.7f) }
+        assertThat(t.playback.speed).isEqualTo(1.7f)
+        assertThat(t.audiobookPlayback).isEqualTo(PlaybackDefaults.AUDIOBOOK)
+    }
 }

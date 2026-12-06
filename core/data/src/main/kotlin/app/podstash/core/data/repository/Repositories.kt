@@ -30,6 +30,7 @@ class PodcastRepository
     constructor(
         private val db: PodstashDatabase,
         private val files: EpisodeFiles,
+        private val books: AudiobookFiles,
         private val clock: Clock,
     ) {
         private val dao get() = db.podcastDao()
@@ -56,6 +57,8 @@ class PodcastRepository
             dao.upsert(row.withSettingsFrom(transform(row.toModel()), clock.millis()))
         }
 
+        suspend fun audiobooks(): List<Podcast> = dao.audiobooks().map { it.toModel() }
+
         /** Library "drag & drop" order. */
         suspend fun reorder(idsInOrder: List<String>) =
             db.withTransaction {
@@ -66,6 +69,7 @@ class PodcastRepository
         /**
          * Unfollow (ARCHITECTURE.md §4.8): deletes downloads, removes episodes from Up Next, forgets the feed.
          * Listening sessions are kept (no foreign key). Returns the plan so the caller can stop playback if needed.
+         * For an audiobook this is "Remove audiobook": its copied files are deleted.
          */
         suspend fun unfollow(
             id: String,
@@ -78,6 +82,7 @@ class PodcastRepository
                 dao.delete(id) // cascades to episodes, queue entries and skip segments
             }
             plan.filesToDelete.forEach(files::delete)
+            books.deleteBook(id)
             return plan
         }
     }
@@ -161,9 +166,9 @@ class EpisodeRepository
             markPlayed(Lifecycle.thisAndOlder(target, forPodcast(target.podcastId)).map { it.id })
         }
 
-        /** Removes the local file but keeps the play state (player menu / multi-select "Remove download"). */
+        /** Removes the local file but keeps the play state (player menu / multi-select "Remove download"). Not for chapters. */
         suspend fun removeDownload(ids: Collection<String>) {
-            val rows = dao.getAll(ids.toList())
+            val rows = dao.getAll(ids.toList()).filter { it.downloadState != DownloadState.LOCAL }
             val now = clock.millis()
             rows.forEach { row ->
                 files.delete(row.localPath)
@@ -210,15 +215,23 @@ class QueueRepository
 
         suspend fun addToTop(ids: List<String>) =
             db.withTransaction {
+                val add = withoutChapters(ids)
                 val current = dao.ids()
-                dao.replace(ids + current.filterNot { it in ids }, clock.millis())
+                dao.replace(add + current.filterNot { it in add }, clock.millis())
             }
 
         suspend fun addToBottom(ids: List<String>) =
             db.withTransaction {
+                val add = withoutChapters(ids)
                 val current = dao.ids()
-                dao.replace(current + ids.filterNot { it in current }, clock.millis())
+                dao.replace(current + add.filterNot { it in current }, clock.millis())
             }
+
+        /** Audiobook chapters are never added to Up Next: a book plays its chapters in order by itself. */
+        private suspend fun withoutChapters(ids: List<String>): List<String> {
+            val chapters = db.episodeDao().getAll(ids).filter { it.chapterNumber != null }.map { it.id }.toSet()
+            return ids.filterNot { it in chapters }
+        }
 
         suspend fun remove(ids: List<String>) = dao.remove(ids)
 

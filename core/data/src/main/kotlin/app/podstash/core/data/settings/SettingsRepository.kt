@@ -50,6 +50,11 @@ class SettingsRepository
             val skipBack = intPreferencesKey("playback.skipBackSec")
             val skipFwd = intPreferencesKey("playback.skipForwardSec")
             val autoDownload = booleanPreferencesKey("playback.autoDownload")
+            val bookSpeed = floatPreferencesKey("audiobook.speed")
+            val bookTrim = stringPreferencesKey("audiobook.trimSilence")
+            val bookBoost = booleanPreferencesKey("audiobook.volumeBoost")
+            val bookSkipBack = intPreferencesKey("audiobook.skipBackSec")
+            val bookSkipFwd = intPreferencesKey("audiobook.skipForwardSec")
             val rewind = booleanPreferencesKey("general.rewindOnResume")
             val autoplay = booleanPreferencesKey("general.autoplay")
             val adjusted = booleanPreferencesKey("general.adjustedRemaining")
@@ -76,6 +81,7 @@ class SettingsRepository
         private fun Preferences.toSettings(): GlobalSettings {
             val d = GlobalSettings()
             val p = d.playback
+            val b = d.audiobookPlayback
             return GlobalSettings(
                 playback =
                     PlaybackDefaults(
@@ -85,6 +91,14 @@ class SettingsRepository
                         skipBackSec = this[K.skipBack] ?: p.skipBackSec,
                         skipForwardSec = this[K.skipFwd] ?: p.skipForwardSec,
                         autoDownload = this[K.autoDownload] ?: p.autoDownload,
+                    ),
+                audiobookPlayback =
+                    b.copy(
+                        speed = this[K.bookSpeed] ?: b.speed,
+                        trimSilence = enumOr(this[K.bookTrim], b.trimSilence),
+                        volumeBoost = this[K.bookBoost] ?: b.volumeBoost,
+                        skipBackSec = this[K.bookSkipBack] ?: b.skipBackSec,
+                        skipForwardSec = this[K.bookSkipFwd] ?: b.skipForwardSec,
                     ),
                 rewindOnResume = this[K.rewind] ?: d.rewindOnResume,
                 autoplay = this[K.autoplay] ?: d.autoplay,
@@ -115,6 +129,11 @@ class SettingsRepository
             this[K.skipBack] = s.playback.skipBackSec
             this[K.skipFwd] = s.playback.skipForwardSec
             this[K.autoDownload] = s.playback.autoDownload
+            this[K.bookSpeed] = s.audiobookPlayback.speed
+            this[K.bookTrim] = s.audiobookPlayback.trimSilence.name
+            this[K.bookBoost] = s.audiobookPlayback.volumeBoost
+            this[K.bookSkipBack] = s.audiobookPlayback.skipBackSec
+            this[K.bookSkipFwd] = s.audiobookPlayback.skipForwardSec
             this[K.rewind] = s.rewindOnResume
             this[K.autoplay] = s.autoplay
             this[K.adjusted] = s.adjustedRemaining

@@ -119,6 +119,7 @@ class FeedSync
 
         suspend fun refresh(podcastId: String): RefreshResult {
             val podcast = db.podcastDao().get(podcastId) ?: return RefreshResult(podcastId, error = "Unknown podcast")
+            if (podcast.kind == app.podstash.core.model.PodcastKind.AUDIOBOOK) return RefreshResult(podcastId, notModified = true)
             val now = clock.millis()
             val fetched =
                 when (val r = client.fetch(podcast.feedUrl, podcast.etag, podcast.lastModified)) {
@@ -200,7 +201,7 @@ class FeedSync
         suspend fun refreshAll(parallelism: Int = 4): List<RefreshResult> =
             coroutineScope {
                 val gate = Semaphore(parallelism)
-                db.podcastDao().all().map { p -> async { gate.withPermit { refresh(p.id) } } }.map { it.await() }
+                db.podcastDao().feeds().map { p -> async { gate.withPermit { refresh(p.id) } } }.map { it.await() }
             }
 
         suspend fun importOpml(
@@ -234,7 +235,7 @@ class FeedSync
          */
         suspend fun exportOpml(): String {
             val entries =
-                db.podcastDao().all().map { p ->
+                db.podcastDao().feeds().map { p ->
                     val newestPlayed =
                         db.episodeDao().forPodcast(p.id).filter {
                             it.playState == PlayState.PLAYED

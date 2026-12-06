@@ -22,7 +22,7 @@ import java.time.Instant
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
 class RepositoryTest : DbTestBase() {
-    private val podcasts by lazy { PodcastRepository(db, files, clock) }
+    private val podcasts by lazy { PodcastRepository(db, files, books, clock) }
     private val episodes by lazy {
         EpisodeRepository(
             db,

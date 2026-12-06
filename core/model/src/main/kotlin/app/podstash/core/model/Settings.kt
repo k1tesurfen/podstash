@@ -23,7 +23,20 @@ data class PlaybackDefaults(
     val skipBackSec: Int = 15,
     val skipForwardSec: Int = 45,
     val autoDownload: Boolean = true,
-)
+) {
+    companion object {
+        /** Settings → Audiobooks starts gentle (design/AUDIOBOOKS.md): 1.0×, no trimming, no boost, 15 s / 30 s. */
+        val AUDIOBOOK =
+            PlaybackDefaults(
+                speed = 1.0f,
+                trimSilence = TrimSilence.OFF,
+                volumeBoost = false,
+                skipBackSec = 15,
+                skipForwardSec = 30,
+                autoDownload = false,
+            )
+    }
+}
 
 /** Effective settings for one podcast after applying precedence: `override ?: global default`. */
 data class EffectivePlayback(
@@ -88,6 +101,8 @@ object SettingsPrecedence {
 /** Every global setting (DataStore). Defaults mirror the prototype's initial state. */
 data class GlobalSettings(
     val playback: PlaybackDefaults = PlaybackDefaults(),
+    /** Separate defaults for audiobooks (Settings → Audiobooks); each book can override them like a podcast. */
+    val audiobookPlayback: PlaybackDefaults = PlaybackDefaults.AUDIOBOOK,
     // Settings → General
     val rewindOnResume: Boolean = true,
     val autoplay: Boolean = true,
@@ -114,4 +129,14 @@ data class GlobalSettings(
     // Settings → Appearance
     val appearance: Appearance = Appearance(),
     val refreshIntervalMinutes: Int = 60,
-)
+) {
+    /** The defaults a podcast or book falls back to: audiobooks never use the podcast defaults and vice versa. */
+    fun defaultsFor(podcast: Podcast?): PlaybackDefaults = if (podcast?.isAudiobook == true) audiobookPlayback else playback
+
+    /** Replaces the defaults that [podcast] falls back to. */
+    fun withDefaultsFor(
+        podcast: Podcast?,
+        transform: (PlaybackDefaults) -> PlaybackDefaults,
+    ): GlobalSettings =
+        if (podcast?.isAudiobook == true) copy(audiobookPlayback = transform(audiobookPlayback)) else copy(playback = transform(playback))
+}

@@ -155,4 +155,23 @@ class StatsTest {
         assertThat(heatLevel(100, 100)).isEqualTo(4)
         assertThat(heatLevel(500, 100)).isEqualTo(4)
     }
+
+    @Test fun `audiobook listening counts in every total and is split out`() {
+        val pod = SessionAccumulator("e1", "p1", "Podcast", "Episode", day(1)).apply { onPlayed(600_000, 0, 1.0f) }.build("s1", day(1))
+        val book =
+            SessionAccumulator("c1", "b1", "Book", "Kapitel 01", day(1, hour = 20), audiobook = true)
+                .apply { onPlayed(1_200_000, 0, 1.5f) }
+                .build("s2", day(1, hour = 21))
+        assertThat(book.audiobook).isTrue()
+        assertThat(pod.audiobook).isFalse()
+        val days = ListeningDay.rollup(listOf(pod, book), ZoneOffset.UTC)
+        assertThat(days).hasSize(1)
+        assertThat(days[0].listenedMs).isEqualTo(600_000 + 800_000)
+        assertThat(days[0].audiobookListenedMs).isEqualTo(800_000)
+        val sum = StatsSummary.of(days, listOf(ImportedStats("Pocket Casts", LocalDate.of(2026, 12, 6), listenedMs = 5_000)))
+        assertThat(sum.listenedMs).isEqualTo(1_405_000)
+        assertThat(sum.audiobookListenedMs).isEqualTo(800_000)
+        // time saved by speed counts for books too
+        assertThat(sum.savedBySpeedMs).isEqualTo(400_000)
+    }
 }

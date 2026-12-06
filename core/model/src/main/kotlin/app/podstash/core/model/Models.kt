@@ -24,7 +24,15 @@ data class Podcast(
     val lastRefreshError: String? = null,
     val subscribedAt: Instant = Instant.EPOCH,
     val updatedAt: Instant = Instant.EPOCH,
-)
+    val kind: PodcastKind = PodcastKind.PODCAST,
+    // audiobooks only
+    val narrator: String = "",
+    val series: String? = null,
+    val seriesNumber: Double? = null,
+    val year: Int? = null,
+) {
+    val isAudiobook: Boolean get() = kind == PodcastKind.AUDIOBOOK
+}
 
 data class Episode(
     val id: String,
@@ -44,9 +52,17 @@ data class Episode(
     val localPath: String? = null,
     val playedAt: Instant? = null,
     val updatedAt: Instant = Instant.EPOCH,
+    /** Audiobook chapters: 1-based position in the book; null for podcast episodes. */
+    val chapterNumber: Int? = null,
 ) {
+    val isChapter: Boolean get() = chapterNumber != null
     val isPlayed: Boolean get() = playState == PlayState.PLAYED
     val isDownloaded: Boolean get() = downloadState == DownloadState.DOWNLOADED && localPath != null
+
+    /** Has a local file to play (downloaded episode or audiobook chapter). */
+    val hasLocalFile: Boolean get() =
+        localPath != null &&
+            (downloadState == DownloadState.DOWNLOADED || downloadState == DownloadState.LOCAL)
 }
 
 data class SkipSegment(
@@ -62,6 +78,8 @@ data class LibraryItem(
     val podcast: Podcast,
     val unplayedCount: Int,
     val latestEpisodeAt: Instant?,
+    /** Audiobooks only: how far the book is listened. */
+    val bookProgress: BookProgress? = null,
 )
 
 /** Episode plus the podcast bits a list row or the player needs. */

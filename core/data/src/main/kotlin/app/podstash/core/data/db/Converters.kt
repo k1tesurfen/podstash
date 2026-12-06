@@ -4,6 +4,7 @@ import androidx.room.TypeConverter
 import app.podstash.core.model.AutoQueueMode
 import app.podstash.core.model.DownloadState
 import app.podstash.core.model.PlayState
+import app.podstash.core.model.PodcastKind
 import app.podstash.core.model.SkipSegmentKind
 import app.podstash.core.model.SkipSegmentSource
 import app.podstash.core.model.TrimSilence
@@ -17,6 +18,10 @@ class Converters {
     @TypeConverter fun downloadState(v: DownloadState): String = v.name
 
     @TypeConverter fun downloadState(v: String): DownloadState = DownloadState.valueOf(v)
+
+    @TypeConverter fun kind(v: PodcastKind): String = v.name
+
+    @TypeConverter fun podcastKind(v: String): PodcastKind = PodcastKind.valueOf(v)
 
     @TypeConverter fun autoQueue(v: AutoQueueMode): String = v.name
 

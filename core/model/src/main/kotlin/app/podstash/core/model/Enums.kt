@@ -3,7 +3,11 @@ package app.podstash.core.model
 /** ARCHITECTURE.md §4.1. Played = finished or marked played; the file is deleted but the row is kept. */
 enum class PlayState { NEW, IN_PROGRESS, PLAYED }
 
-enum class DownloadState { NONE, QUEUED, DOWNLOADING, DOWNLOADED, FAILED }
+/** [LOCAL]: an audiobook chapter copied into podstash's storage. Kept when played; deleted with the book. */
+enum class DownloadState { NONE, QUEUED, DOWNLOADING, DOWNLOADED, FAILED, LOCAL }
+
+/** A feed podcast, or a local audiobook stored in the same tables (design/AUDIOBOOKS.md, schema v3). */
+enum class PodcastKind { PODCAST, AUDIOBOOK }
 
 /** ARCHITECTURE.md §4.2: where new episodes of a podcast land in Up Next. */
 enum class AutoQueueMode { TOP, BOTTOM, OFF }

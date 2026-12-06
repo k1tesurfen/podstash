@@ -16,6 +16,23 @@ object StableIds {
         guid: String,
     ): String = hash("episode\u0000" + normaliseFeedUrl(feedUrl) + "\u0000" + guid.trim())
 
+    /** Audiobook id: hash of title + author, so adding the same book twice is detected (design/AUDIOBOOKS.md). */
+    fun audiobookId(
+        title: String,
+        author: String,
+    ): String = hash("audiobook\u0000" + title.trim().lowercase() + "\u0000" + author.trim().lowercase())
+
+    /** Audiobooks have no feed; this placeholder keeps `podcast.feedUrl` unique and non-null. */
+    fun audiobookFeedUrl(bookId: String): String = "$AUDIOBOOK_SCHEME$bookId"
+
+    /** Chapter id: stable per book and file name. */
+    fun chapterId(
+        bookId: String,
+        fileName: String,
+    ): String = episodeId(audiobookFeedUrl(bookId), fileName)
+
+    const val AUDIOBOOK_SCHEME = "podstash-audiobook:"
+
     /** Lower-cases scheme and host, drops a trailing slash; keeps path and query as they are. */
     fun normaliseFeedUrl(url: String): String {
         val trimmed = url.trim()

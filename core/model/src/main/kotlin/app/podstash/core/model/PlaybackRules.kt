@@ -45,6 +45,54 @@ object PlaybackRules {
             .filter { it.podcastId == finished.podcastId && it.id != finished.id && !it.isPlayed }
             .maxByOrNull { it.publishedAt }
 
+    /** What starts after an episode or chapter finished. */
+    sealed interface Next {
+        val episodeId: String?
+
+        /** The book's next chapter (never via Up Next). */
+        data class Chapter(
+            override val episodeId: String,
+        ) : Next
+
+        /** The first Up Next item (it is taken off the queue). */
+        data class Queue(
+            override val episodeId: String,
+        ) : Next
+
+        /** Autoplay from the same podcast because Up Next is empty. */
+        data class Autoplay(
+            override val episodeId: String,
+        ) : Next
+
+        data object Nothing : Next {
+            override val episodeId: String? = null
+        }
+    }
+
+    /**
+     * After [finished]: a book continues with its next chapter regardless of Up Next; after the last chapter (and after
+     * any podcast episode) Up Next continues; when Up Next is empty, autoplay picks from the same podcast. Books don't
+     * autoplay: their chapters only play in order.
+     */
+    fun afterFinish(
+        finished: Episode,
+        bookChapters: List<Episode>,
+        queueHead: String?,
+        autoplay: Boolean,
+        podcastEpisodes: List<Episode>,
+    ): Next {
+        if (finished.isChapter) Audiobook.nextChapter(finished, bookChapters)?.let { return Next.Chapter(it.id) }
+        if (queueHead != null) return Next.Queue(queueHead)
+        if (!autoplay || finished.isChapter) return Next.Nothing
+        return autoplayNext(finished, podcastEpisodes)?.let { Next.Autoplay(it.id) } ?: Next.Nothing
+    }
+
+    /**
+     * Starting something else while [current] plays: an interrupted episode goes back to the top of Up Next; a book
+     * simply waits at its position (chapters are never added to Up Next).
+     */
+    fun requeueWhenInterrupted(current: Episode): Boolean = !current.isPlayed && !current.isChapter
+
     /**
      * Skip segments (v2 ad detection, already honoured in v1): if [positionMs] is inside a segment,
      * returns the position to jump to (the segment end), else null.

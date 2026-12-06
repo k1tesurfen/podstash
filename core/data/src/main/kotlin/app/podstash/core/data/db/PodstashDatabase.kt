@@ -19,11 +19,14 @@ import androidx.room.TypeConverters
         ListeningDayEntity::class,
         ImportedStatsEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // v2: podcast.lastRefreshError, imported_stats
         AutoMigration(from = 1, to = 2),
+        // v3: audiobooks (podcast.kind/narrator/series/seriesNumber/year, episode.chapterNumber,
+        // listening_session.audiobook, listening_day.audiobookListenedMs)
+        AutoMigration(from = 2, to = 3),
     ],
 )
 @TypeConverters(Converters::class)
