@@ -15,3 +15,8 @@ dependencies {
     testImplementation(project(":core:testing"))
     testImplementation(libs.work.testing)
 }
+
+android {
+    // Room's exported schemas are needed as assets by the migration tests
+    sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")
+}

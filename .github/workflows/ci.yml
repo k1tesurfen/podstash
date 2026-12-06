@@ -34,6 +34,9 @@ jobs:
       - name: Unit + Robolectric tests
         run: ./gradlew testDebugUnitTest :core:model:test
 
+      - name: Room schema is committed (no drift)
+        run: git diff --exit-code -- core/data/schemas
+
       - name: Screenshot verification (Roborazzi)
         run: ./gradlew verifyRoborazziDebug
 

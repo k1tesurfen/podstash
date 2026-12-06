@@ -7,7 +7,7 @@ complexity:
     functionThreshold: 8
     constructorThreshold: 10
     ignoreDefaultParameters: true
-    ignoreAnnotated: ['Composable']
+    ignoreAnnotated: ['Composable', 'Query']
   LongMethod:
     threshold: 80
     ignoreAnnotated: ['Composable']
@@ -42,3 +42,8 @@ style:
     active: false
   DestructuringDeclarationWithTooManyEntries:
     maxDestructuringEntries: 4
+
+performance:
+  SpreadOperator:
+    # only used for small vararg arrays (Room migrations)
+    active: false
