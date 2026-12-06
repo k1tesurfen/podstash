@@ -67,3 +67,16 @@ global effects; turning it off drops the podcast's own effects. Same data as the
 - **Playing another episode** while one is playing puts the interrupted one at the top of Up Next.
 - **Finishing while paused** (scrub to end): the next episode starts playing.
 - **Effects scope:** switching to *This podcast* copies the current global effects into the podcast; switching back to *All podcasts* drops the podcast's own effects.
+
+## 9. Audiobooks (design/AUDIOBOOKS.md)
+- **Adding:** Discover → *Add audiobook* opens the Android folder picker. One book's folder adds that book; a parent folder adds every folder inside it that contains audio (up to three levels deep). The row shows "Adding 2 of 3 · Twig im Dunkelwald · 40 %"; the result is a toast: "Added Twig im Dunkelwald", "Already added: …", "Added 3 audiobooks · 1 already added · 1 failed", "No audiobooks found in this folder". Copying continues when you leave Discover.
+- **Library:** an *Audiobooks* section below the podcasts (hidden without books). Tiles have no unplayed badge: a thin accent bar along the bottom while listening, a check when finished.
+- **Book page:** cover with glow, author, title, "Read by … · series number · year", progress ("3 of 13 · 3 h 50 m left" with a thin bar), the Continue button, the description (tap to expand) and every chapter in book order (played ones dimmed, the playing one in accent). Tapping a chapter: Play · Mark as played/unplayed · Mark this and earlier chapters as played. No Up Next or download actions, no multi-select.
+- **Playing:** a finished chapter starts the next one ("Chapter finished · next chapter"); after the last chapter Up Next continues. Starting a book while a podcast plays puts the podcast at the top of Up Next; starting a podcast while a book plays leaves the book at its position. The player's menu says *Go to book* and has no *Remove download*; the effects sheet switches between *All audiobooks* and *This book*; the sleep timer offers *End of chapter*.
+- **Book settings:** Title, Author, Narrator (tap to edit), Playback effects (*Custom for this book*), Skip back/forward (defaults from Settings → Audiobooks), *Remove audiobook* (asks first; deletes the files, keeps the stats).
+- **Settings → Audiobooks:** speed, trim silence, volume boost, skip back, skip forward for all books (start: 1.0×, off, off, 15 s, 30 s).
+- **Storage & data use** shows "Audiobooks · 2 books · 340 MB"; *Delete all downloads* doesn't touch books.
+- **Stats:** "of which 31 hours audiobooks" under the total; books count in every number and the heatmap.
+- ❓ **Button before starting a book** says *Play · Chapter 01* (Continue once started); for a finished book the button is hidden and the progress line says "Finished · 13 chapters".
+- ❓ **Chapter titles** without a `podstash.json` come from the title tag (e.g. "Twig im Dunkelwald - 01"), as specified; a `chapters` list in `podstash.json` gives "Kapitel 01".
+- ❓ **Latest** sort orders books by when they were added (books have no release date).

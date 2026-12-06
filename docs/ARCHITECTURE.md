@@ -233,7 +233,7 @@ Every mutable row carries `updatedAt` so a future sync (watch / home-lab server)
 | **Phone ↔ watch sync** (likely via the home-lab server on the Tailnet) | Stable episode IDs, `updatedAt` on every mutable row |
 | **Optional "keep only newest unplayed" rule for news podcasts** | Auto-queue rules live in one place in `:core:model` |
 | **Yearly review ("Playback"-style)** | `ListeningSession` event log from day one |
-| **Audiobooks (local files)** | Specified in `design/AUDIOBOOKS.md` (2026-12-06); next to implement |
+| **Audiobooks (local files)** | Done (schema v3), see `design/AUDIOBOOKS.md` and §9 |
 
 ## 9. Implementation notes (deviations and pinned choices)
 
@@ -269,3 +269,11 @@ Decisions made while implementing, with the reason. Versions live in `gradle/lib
 | 2026-12-06 | Schema v2 (Room auto-migration, tested): `podcast.lastRefreshError`, table `imported_stats` | Library hint for failed refreshes; lifetime stats imported from Pocket Casts |
 | 2026-12-06 | Imported stats are only totals (`<podstash:stats …/>` in the OPML head, ISO-8601 durations), one baseline per source, added to every total but never to the heatmap | Pocket Casts has no per-day export. Re-importing replaces instead of doubling |
 | 2026-12-06 | OPML export marks each podcast with its newest played episode and writes the lifetime totals | Moving to another install (debug → Play build) is export + import, nothing is lost but the heatmap history |
+| 2026-12-06 | Schema v3 (Room auto-migration, tested with v2 data): `podcast.kind/narrator/series/seriesNumber/year`, `episode.chapterNumber`, `listening_session.audiobook`, `listening_day.audiobookListenedMs` | Audiobooks share the podcast tables (design/AUDIOBOOKS.md). Every existing row becomes `kind = PODCAST` |
+| 2026-12-06 | A book's `feedUrl` is the placeholder `podstash-audiobook:<id>`; chapters are `DownloadState.LOCAL` files in `files/audiobooks/<id>/` | Keeps `feedUrl` unique and non-null. A separate folder and state mean *Delete all downloads*, the orphan cleanup and *Remove download* never touch books; refresh and OPML export skip them |
+| 2026-12-06 | Own ID3v2 reader (2.2–2.4) for MP3 tags; m4a/m4b/ogg/opus/flac via `MediaMetadataRetriever` | `MediaMetadataRetriever` can't read the comment tag (→ description). Pure Kotlin, so it is unit-tested |
+| 2026-12-06 | Chapter order: (disc, track) when every file has a distinct one, else natural file-name order | The spec's "track tag" plus the disc number, so CD rips whose tracks restart per disc stay in order |
+| 2026-12-06 | Import copies only the audio files and the chosen cover; it runs app-wide and holds the folder permission only while copying | A book folder can contain other files (e.g. a `feed.xml` with private URLs). Leaving Discover doesn't cancel a long copy |
+| 2026-12-06 | After a book's last chapter only Up Next continues: no same-podcast autoplay for books. The next chapter plays even if it was played before | Autoplay would pick a skipped chapter out of order; "a book always continues with its next chapter" |
+| 2026-12-06 | Library: drag & drop reorders within a section (podcasts / audiobooks); *Latest* sorts books by when they were added; *Name* uses natural order | Books have no release dates. The grid drag now works on item keys, which also fixed an off-by-one with the top bar |
+| 2026-12-06 | Stats: imported totals count as podcasts; Profile's *Podcasts* number excludes books | Pocket Casts history has no audiobooks |
