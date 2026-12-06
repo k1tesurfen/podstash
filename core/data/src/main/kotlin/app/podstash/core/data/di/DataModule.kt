@@ -38,3 +38,10 @@ object DataModule {
     @Singleton
     fun clock(): Clock = Clock.systemDefaultZone()
 }
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class DataBindings {
+    @dagger.Binds
+    abstract fun downloadScheduler(impl: app.podstash.core.data.work.WorkScheduler): app.podstash.core.data.sync.DownloadScheduler
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml xmlns:podstash="https://podstash.app/ns/1.0" version="2.0">
+  <head><title>podstash</title></head>
+  <body>
+    <outline type="rss" text="The Daily" xmlUrl="https://feeds.simplecast.com/54nAGcIl" podstash:playedThrough="2026-11-30" />
+    <outline type="rss" title="Podcasting 2.0" xmlUrl="https://mp3s.nashownotes.com/pc20rss.xml" podstash:playedThroughTitle="Episode 200: Example" />
+    <outline type="rss" text="No cutoff" xmlUrl="https://example.com/feed.xml" />
+    <outline type="link" text="Not a feed" url="https://example.com" />
+    <outline text="Empty folder" />
+  </body>
+</opml>

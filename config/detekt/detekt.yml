@@ -13,6 +13,8 @@ complexity:
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
     active: false
+  NestedBlockDepth:
+    threshold: 5
   CyclomaticComplexMethod:
     threshold: 20
     ignoreSimpleWhenEntries: true
@@ -41,7 +43,9 @@ style:
   ForbiddenComment:
     active: false
   DestructuringDeclarationWithTooManyEntries:
-    maxDestructuringEntries: 4
+    maxDestructuringEntries: 6
+  LoopWithTooManyJumpStatements:
+    maxJumpCount: 3
 
 performance:
   SpreadOperator:

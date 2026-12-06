@@ -1,0 +1,5 @@
+{"resultCount":2,"results":[
+{"wrapperType":"track","kind":"podcast","collectionId":152249110,"trackId":152249110,"artistName":"WNYC Studios","collectionName":"Radiolab","trackName":"Radiolab","feedUrl":"https://feeds.simplecast.com/EmVW7VGp","artworkUrl100":"https://is1-ssl.mzstatic.com/image/thumb/a/100x100bb.jpg","artworkUrl600":"https://is1-ssl.mzstatic.com/image/thumb/a/600x600bb.jpg","trackCount":500,"primaryGenreName":"Science","releaseDate":"2026-12-04T15:00:00Z"},
+{"wrapperType":"track","kind":"podcast","collectionId":290783428,"artistName":"NPR","collectionName":"Planet Money","feedUrl":"https://feeds.npr.org/510289/podcast.xml","artworkUrl600":"https://is1-ssl.mzstatic.com/image/thumb/b/600x600bb.jpg","primaryGenreName":"Business"},
+{"wrapperType":"track","kind":"podcast","collectionId":1,"artistName":"No feed","collectionName":"Apple-only show"}
+]}

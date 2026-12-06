@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: drive feeds/downloads from adb, e.g.
+             adb shell am broadcast -n app.podstash.debug/app.podstash.debug.DebugCommandReceiver -a subscribe -\-es url https://… -->
+        <receiver
+            android:name="app.podstash.debug.DebugCommandReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver"
+            xmlns:tools="http://schemas.android.com/tools" />
+    </application>
+</manifest>

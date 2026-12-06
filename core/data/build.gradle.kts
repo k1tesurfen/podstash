@@ -12,8 +12,10 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.core.ktx)
     testImplementation(project(":core:testing"))
     testImplementation(libs.work.testing)
+    testImplementation(libs.okhttp.mockwebserver)
 }
 
 android {

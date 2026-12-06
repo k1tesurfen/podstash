@@ -248,3 +248,11 @@ Decisions made while implementing, with the reason. Versions live in `gradle/lib
 | 2026-12-06 | `ksp.incremental=false` | KSP 2.3.15 + Kotlin 2.4 fail on incremental builds ("Number of loaded files in snapshots differs"). The project is small; full KSP runs are fast |
 | 2026-12-06 | Application ID `app.podstash` (debug builds: `app.podstash.debug`) | Matches the OPML namespace domain. Final once uploaded to Play (M6) |
 | 2026-12-06 | No-Material guard is a Gradle task (`checkNoMaterial`) wired into `preBuild` | Inspects the *resolved* graph, so BOM constraints don't trip it but any real artifact does |
+| 2026-12-06 | JDK **21** for building and testing (bytecode target stays 17) | Robolectric needs Java 21 to run Android 16/17 sandboxes |
+| 2026-12-06 | Back catalogue of a new subscription is never auto-queued or auto-downloaded | Only episodes that appear in later refreshes are "new releases". Otherwise subscribing to a show with 500 episodes would flood Up Next |
+| 2026-12-06 | New episodes only count as releases if published within 7 days before the previous refresh | Protects Up Next when a publisher re-publishes the archive under new guids |
+| 2026-12-06 | Downloads: one sequential worker, resumable `.part` files with HTTP Range; foreground notification is best effort | Android may refuse foreground services started from the background. Normal work + resume is robust either way |
+| 2026-12-06 | No `POST_NOTIFICATIONS` permission requested | The architect wants no notifications. The media notification is exempt; the download progress notice simply stays hidden |
+| 2026-12-06 | Debug builds have an adb command receiver (`subscribe`, `refresh`, `download`) | Lets background work be tested on the phone independently of the UI. Not in release builds |
+| 2026-12-06 | Effects sheet scope: "This podcast" copies the global effects into the podcast; "All podcasts" removes the podcast's own effects | Same as Pocket Casts; the scope switch shows whether a podcast has its own effects |
+| 2026-12-06 | Rewind on resume: none < 10 s pause, 3 s < 1 min, 10 s < 10 min, 20 s < 1 h, else 30 s | "Longer pause, bigger rewind, capped" (§4.3) made concrete |

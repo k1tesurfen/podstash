@@ -35,6 +35,8 @@ internal fun Project.configureTests() {
     tasks.withType<Test>().configureEach {
         failOnNoDiscoveredTests.set(false)
         maxHeapSize = "2g"
+        // a hung test (e.g. waiting on a mock server) must fail instead of blocking CI
+        timeout.set(java.time.Duration.ofMinutes(10))
     }
 }
 

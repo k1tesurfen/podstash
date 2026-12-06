@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic feed covering parser edge cases. Not a real podcast. -->
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:podcast="https://podcastindex.org/namespace/1.0"
+     xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title><![CDATA[Edge &amp; Cases]]></title>
+    <link>https://example.com/show</link>
+    <atom:link href="https://example.com/show/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Plain &lt;b&gt;escaped&lt;/b&gt; description &amp; more</description>
+    <itunes:author>Example Author</itunes:author>
+    <itunes:image href="https://example.com/art.jpg"/>
+    <image><url>https://example.com/fallback.png</url><title>x</title><link>https://example.com</link></image>
+    <itunes:category text="Society &amp; Culture"><itunes:category text="Documentary"/></itunes:category>
+    <itunes:new-feed-url>https://example.com/new-feed.xml</itunes:new-feed-url>
+    <item>
+      <title>Full item</title>
+      <guid isPermaLink="false">guid-1</guid>
+      <pubDate>Sun, 06 Dec 2026 06:00:00 +0100</pubDate>
+      <enclosure url="https://example.com/1.mp3" length="12345678" type="audio/mpeg"/>
+      <itunes:duration>1:02:03</itunes:duration>
+      <content:encoded><![CDATA[<p>Rich <a href="https://example.com">show notes</a></p>]]></content:encoded>
+      <description>Short description</description>
+      <podcast:chapters url="https://example.com/1.json" type="application/json+chapters"/>
+    </item>
+    <item>
+      <title>No guid, MM:SS duration, GMT date</title>
+      <pubDate>Sat, 5 Dec 2026 10:15:00 GMT</pubDate>
+      <enclosure url="https://example.com/2.mp3" type="audio/mpeg"/>
+      <itunes:duration>45:30</itunes:duration>
+      <itunes:summary>Summary only</itunes:summary>
+    </item>
+    <item>
+      <title>Seconds duration, named zone, no weekday</title>
+      <guid>guid-3</guid>
+      <pubDate>04 Dec 2026 23:59:59 EST</pubDate>
+      <enclosure url="https://example.com/3.m4a" length="" type="audio/x-m4a"/>
+      <itunes:duration>3600</itunes:duration>
+    </item>
+    <item>
+      <title>No enclosure: skipped</title>
+      <guid>guid-4</guid>
+      <pubDate>Thu, 03 Dec 2026 10:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>Broken date and duration</title>
+      <guid>guid-5</guid>
+      <pubDate>yesterday-ish</pubDate>
+      <enclosure url="https://example.com/5.mp3" length="abc" type="audio/mpeg"/>
+      <itunes:duration>about an hour</itunes:duration>
+    </item>
+    <item>
+      <title>ISO date, float seconds</title>
+      <guid>guid-6</guid>
+      <pubDate>2026-12-01T08:30:00Z</pubDate>
+      <enclosure url="https://example.com/6.mp3" length="1" type="audio/mpeg"/>
+      <itunes:duration>125.7</itunes:duration>
+    </item>
+  </channel>
+</rss>
