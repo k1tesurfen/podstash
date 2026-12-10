@@ -120,6 +120,9 @@ fun PodstashApp(vm: AppViewModel = hiltViewModel()) {
 
         val currentTab = (backStack.lastOrNull() as? Destination)?.tab ?: Tab.LIBRARY
 
+        // the library's search button opens Discover with the search field active
+        var focusDiscoverSearch by remember { mutableStateOf(false) }
+
         fun navigate(d: Destination) = backStack.add(d)
 
         fun selectTab(t: Tab) {
@@ -152,12 +155,21 @@ fun PodstashApp(vm: AppViewModel = hiltViewModel()) {
                                 val libraryVm: LibraryViewModel = hiltViewModel()
                                 LibraryScreen(
                                     onOpenPodcast = { navigate(PodcastDest(it)) },
-                                    onSearch = { selectTab(Tab.DISCOVER) },
+                                    onSearch = {
+                                        focusDiscoverSearch = true
+                                        selectTab(Tab.DISCOVER)
+                                    },
                                     onOpenMenu = { sheets.show("Podcasts") { LibraryMenu(libraryVm) } },
                                     vm = libraryVm,
                                 )
                             }
-                            entry<DiscoverDest> { DiscoverScreen(onOpenPodcast = { navigate(PodcastDest(it)) }) }
+                            entry<DiscoverDest> {
+                                DiscoverScreen(
+                                    onOpenPodcast = { navigate(PodcastDest(it)) },
+                                    focusSearch = focusDiscoverSearch,
+                                    onSearchFocused = { focusDiscoverSearch = false },
+                                )
+                            }
                             entry<UpNextDest> {
                                 app.podstash.ui.upnext.UpNextScreen(now = nowState.value, onOpenPlayer = {
                                     playerOpen = true

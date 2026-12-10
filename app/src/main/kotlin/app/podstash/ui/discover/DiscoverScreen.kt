@@ -21,15 +21,20 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -53,6 +58,7 @@ import app.podstash.core.designsystem.theme.PodstashTheme
 import app.podstash.core.designsystem.theme.Radius
 import app.podstash.core.feed.ITunesSearch
 import app.podstash.core.feed.SearchResult
+import app.podstash.core.model.Podcast
 import app.podstash.core.model.StableIds
 import app.podstash.ui.common.LocalChromePadding
 import app.podstash.ui.common.LocalToaster
@@ -77,9 +83,26 @@ data class DiscoverState(
     val error: String? = null,
     val subscribed: Set<String> = emptySet(),
     val pending: Set<String> = emptySet(),
+    /** Followed podcasts and audiobooks, searched locally (instantly, offline too) before the iTunes results. */
+    val library: List<Podcast> = emptyList(),
 ) {
     /** A pasted feed URL instead of a search term. */
     val isUrl: Boolean get() = query.trim().let { it.startsWith("http://") || it.startsWith("https://") }
+
+    /** Library entries whose title or author contains the query (design/FLOWS.md §6.7). */
+    val libraryMatches: List<Podcast>
+        get() {
+            val q = query.trim()
+            if (q.isEmpty() || isUrl) return emptyList()
+            return library.filter { it.title.contains(q, ignoreCase = true) || it.author.contains(q, ignoreCase = true) }
+        }
+
+    /** iTunes results without the podcasts already listed under *In your library*. */
+    val otherResults: List<SearchResult>
+        get() {
+            val local = libraryMatches.map { it.feedUrl }.toSet()
+            return results.filterNot { it.feedUrl in local }
+        }
 }
 
 @OptIn(FlowPreview::class)
@@ -94,8 +117,8 @@ class DiscoverViewModel
         private val ui = MutableStateFlow(DiscoverState())
 
         val state: StateFlow<DiscoverState> =
-            combine(ui, podcasts.observeLibrary().map { l -> l.map { it.podcast.feedUrl }.toSet() }) { s, subs ->
-                s.copy(subscribed = subs)
+            combine(ui, podcasts.observeLibrary()) { s, lib ->
+                s.copy(subscribed = lib.map { it.podcast.feedUrl }.toSet(), library = lib.map { it.podcast })
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverState())
 
         init {
@@ -135,10 +158,12 @@ class DiscoverViewModel
         }
     }
 
-/** Discover (prototype `discover()`): iTunes search, paste a feed URL, import OPML. Search only, no recommendations. */
+/** Discover (prototype `discover()`): iTunes search (own library first), paste a feed URL, import OPML, add audiobooks. */
 @Composable
 fun DiscoverScreen(
     onOpenPodcast: (String) -> Unit,
+    focusSearch: Boolean = false,
+    onSearchFocused: () -> Unit = {},
     vm: DiscoverViewModel = hiltViewModel(),
     opml: OpmlViewModel = hiltViewModel(),
     books: AudiobookImportViewModel = hiltViewModel(),
@@ -177,6 +202,8 @@ fun DiscoverScreen(
         onAddAudiobook = { folderPicker.launch(null) },
         onSubscribe = { subscribe(it) },
         onOpenPodcast = onOpenPodcast,
+        focusSearch = focusSearch,
+        onSearchFocused = onSearchFocused,
     )
 }
 
@@ -191,8 +218,20 @@ internal fun DiscoverContent(
     onOpenPodcast: (String) -> Unit,
     bookProgress: String? = null,
     onAddAudiobook: () -> Unit = {},
+    focusSearch: Boolean = false,
+    onSearchFocused: () -> Unit = {},
 ) {
     val c = PodstashTheme.colors
+    // the library's search button lands here with the field active (design/FLOWS.md §6.7)
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+            onSearchFocused()
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = LocalChromePadding.current) {
         item { TopBar("Discover") }
         item {
@@ -214,7 +253,7 @@ internal fun DiscoverContent(
                         cursorBrush = SolidColor(c.accent),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { if (state.isUrl) onSubscribe(query.trim()) }),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
                 }
                 if (query.isNotEmpty()) {
@@ -242,34 +281,56 @@ internal fun DiscoverContent(
         item {
             MenuRow(PsIcon.Book, bookProgress ?: "Add audiobook", { if (bookProgress == null) onAddAudiobook() }, chevron = true)
         }
-        when {
-            state.isUrl -> {
-                item {
-                    val url = state.query.trim()
-                    SectionTitle("Feed URL")
-                    ResultRow(
-                        SearchResult(url.substringAfter("://").substringBefore('/'), url, url, null, null),
-                        url in state.subscribed,
-                        url in state.pending,
-                    ) { onSubscribe(url) }
-                }
-            }
+        searchResults(state, onSubscribe, onOpenPodcast)
+    }
+}
 
+/** Search part of Discover: a pasted feed URL, matches in your library, then the iTunes results. */
+private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
+    state: DiscoverState,
+    onSubscribe: (String) -> Unit,
+    onOpenPodcast: (String) -> Unit,
+) {
+    if (state.isUrl) {
+        item {
+            val url = state.query.trim()
+            SectionTitle("Feed URL")
+            ResultRow(
+                SearchResult(url.substringAfter("://").substringBefore('/'), url, url, null, null),
+                url in state.subscribed,
+                url in state.pending,
+            ) { onSubscribe(url) }
+        }
+    }
+    val local = state.libraryMatches
+    if (local.isNotEmpty()) {
+        item(key = "library-head") { SectionTitle("In your library", trailing = local.size.toString()) }
+        items(local, key = { "lib-" + it.id }) { p ->
+            ResultRow(
+                SearchResult(p.title, p.author, p.feedUrl, p.artworkUrl, if (p.isAudiobook) "Audiobook" else p.category),
+                subscribed = true,
+                pending = false,
+                hue = p.artHue,
+            ) { onOpenPodcast(p.id) }
+        }
+    }
+    if (!state.isUrl) {
+        when {
             state.searching -> {
-                item { PsText("Searching…", color = c.textSecondary, modifier = Modifier.padding(16.dp)) }
+                item { StatusText("Searching…") }
             }
 
             state.error != null -> {
-                item { PsText(state.error!!, color = c.textSecondary, modifier = Modifier.padding(16.dp)) }
+                item { StatusText(state.error) }
             }
 
-            state.query.length >= 2 && state.results.isEmpty() -> {
-                item { PsText("No podcasts found", color = c.textSecondary, modifier = Modifier.padding(16.dp)) }
+            state.query.trim().length >= 2 && state.results.isEmpty() && local.isEmpty() -> {
+                item { StatusText("No podcasts found") }
             }
 
-            state.results.isNotEmpty() -> {
-                item { SectionTitle("Results") }
-                items(state.results, key = { it.feedUrl }) { r ->
+            state.otherResults.isNotEmpty() -> {
+                item { SectionTitle(if (local.isEmpty()) "Results" else "More podcasts") }
+                items(state.otherResults, key = { it.feedUrl }) { r ->
                     ResultRow(r, r.feedUrl in state.subscribed, r.feedUrl in state.pending) {
                         if (r.feedUrl in state.subscribed) onOpenPodcast(StableIds.podcastId(r.feedUrl)) else onSubscribe(r.feedUrl)
                     }
@@ -280,10 +341,14 @@ internal fun DiscoverContent(
 }
 
 @Composable
+private fun StatusText(text: String) = PsText(text, color = PodstashTheme.colors.textSecondary, modifier = Modifier.padding(16.dp))
+
+@Composable
 private fun ResultRow(
     r: SearchResult,
     subscribed: Boolean,
     pending: Boolean,
+    hue: Float? = null,
     onClick: () -> Unit,
 ) {
     val c = PodstashTheme.colors
@@ -294,7 +359,7 @@ private fun ResultRow(
     ) {
         Artwork(
             r.title,
-            (r.title.hashCode() % 360).toFloat(),
+            hue ?: (r.title.hashCode() % 360).toFloat(),
             imageUrl = r.artworkUrl,
             cornerRadius = Radius.artSm,
             titleSize = 7.sp,

@@ -384,6 +384,29 @@ abstract class MoreScreensScreenshotTest(
 
     @Test fun upNextEmpty() = snap("screen_upnext_empty", Tab.UP_NEXT) { UpNextContent(f.nowPlaying, emptyList(), {}, {}, {}, {}) }
 
+    @Test fun discoverLibraryFirst() =
+        snap("screen_discover_library", Tab.DISCOVER) {
+            // a search that matches a followed podcast: it is listed first, then the other iTunes results
+            val q = f.podcasts[1].title.take(4)
+            DiscoverContent(
+                DiscoverState(
+                    query = q,
+                    results =
+                        f.podcasts.take(5).map {
+                            app.podstash.core.feed.SearchResult(it.title, it.author, it.feedUrl, null, it.category)
+                        },
+                    subscribed = setOf(f.podcasts[1].feedUrl),
+                    library = listOf(f.podcasts[1]),
+                ),
+                q,
+                {},
+                null,
+                {},
+                {},
+                {},
+            )
+        }
+
     @Test fun discover() =
         snap("screen_discover", Tab.DISCOVER) {
             DiscoverContent(
