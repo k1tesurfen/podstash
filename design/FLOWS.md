@@ -7,7 +7,7 @@ from the prototype that need the architect's yes/no; everything else follows the
 - **Empty library:** "No podcasts yet · Search for podcasts or import an OPML file on the Discover tab" with a **Discover** button. No onboarding screens.
 - **Import OPML:** Discover → *Import OPML*, or Settings → *Import & export OPML* (file or URL). The row shows "Importing 3 of 24…" while running; a toast summarises: "Imported 22 · 1 already followed · 1 failed".
 - **Back catalogue:** a new subscription's older episodes stay unplayed (badge shows up to 99) but are never auto-queued or auto-downloaded. With `podstash:playedThrough` (or *Podcast settings → Played through*), everything up to that date is played.
-- **Played through after import:** Podcast settings has a *Played through* row (date). Saving marks everything on or before that date as played (ARCHITECTURE §4.6). ❓ The prototype doesn't show this row.
+- **Played through after import:** Podcast settings has a *Played through* row (date). Saving marks everything on or before that date as played (ARCHITECTURE §4.6: "the same cutoff can be set in the app per podcast after import"). The clickable prototype doesn't draw the row, but it is part of the agreed design; confirmed by the architect 2026-12-10.
 
 - **Stats from Pocket Casts:** a `<podstash:stats source="Pocket Casts" asOf="2026-12-06" listened="P290DT5H" …/>` block in the OPML head imports lifetime totals. Stats shows "Includes … listened in Pocket Casts up to …". The heatmap starts with podstash.
 - **Moving to another install:** Settings → OPML → Save file exports podcasts, the newest played episode per podcast and the lifetime totals; importing that file elsewhere restores them.
@@ -45,17 +45,17 @@ Unfollow, Delete all downloads and Clear Up Next open a small sheet with the con
 | Back with the player open | collapse the player |
 | Scrub to the last 10 s (or into the outro), in the app or on the lock screen | episode finishes: marked played, file deleted, next starts |
 
-## 6. Deviations from the prototype ❓
-1. **Discover:** only search, *Import OPML* and pasting a feed URL. Trending, Featured and Categories are left out: ARCHITECTURE §3 says "search only, no recommendations", and the iTunes API has no free charts for them.
+## 6. Deviations from the prototype
+1. **Discover:** today only search, *Import OPML* and pasting a feed URL. **Decided 2026-12-10: add Trending and Categories** (architect; no rush). Apple's free chart feeds make it possible: `rss.marketingtools.apple.com/api/v2/<country>/podcasts/top/…` (top per country) and `itunes.apple.com/<country>/rss/toppodcasts/genre=<id>/json` (top per category); chart entries carry Apple IDs, resolved to feed URLs via `itunes.apple.com/lookup`. Which country stores to show is still to be decided. (The earlier reason "no free charts" was wrong.)
 2. **Profile:** no gift, inbox, avatar, e-mail or *Account* button (podstash has no account). The page is a "Profile" title, the three numbers (Podcasts, Days listened, Days saved) and the rows Stats, Downloads, Settings. No *Files* row: audiobooks cover local files (decided 2026-12-10). The yearly-review banner appears once the review exists (v1.x).
 3. **Podcast page:** no star rating (no free source for ratings). The ⋮ menu next to episode search is modelled on Pocket Casts, see §10.
 4. **Multi-select bar:** Download · Mark as played · Play next · Add to end of Up Next · ⋮ (*Select all*, *Mark as unplayed*, *Remove download*). *Archive* is left out because it would be identical to *Mark as played* (round 2: no archive state). Long-pressing a row while selecting adds everything above or below it, including it (Pocket Casts, agreed 2026-12-10). Several episodes go to Up Next oldest first.
 5. **Tapping an episode row** opens the episode page (§11). The prototype only had the play button.
-6. **Profile → Downloads** lists downloaded episodes (prototype row had no screen).
-7. **Library search button** jumps to the Discover tab.
+6. **Profile → Downloads** lists downloaded episodes (prototype row had no screen). **Decided 2026-12-10: make it like Pocket Casts** (to build): same rows as the podcast page (date, Up Next/download icons, length, play button), tap opens the episode page, long-press starts multi-select (Remove download, Mark as played, Play next, …), ⋮ → *Auto download settings*.
+7. **Library search button** jumps to the Discover tab. **Decided 2026-12-10: like Pocket Casts** (to build): it opens the search with the field focused; matching followed podcasts and audiobooks appear first and instantly (offline too), then the iTunes results (already marked ✓ followed / + new).
 8. **Removing a single episode from Up Next:** long-press a queue row → *Remove from Up Next* (stays unplayed and downloaded) · *Move to top* · *Move to bottom* (the first/last row hides the move that does nothing). Round 2 rejected swipe; agreed 2026-12-10.
-9. **Lock screen skip-forward icon:** Media3 only ships numbered icons for 5/10/15/30 s; 45 s shows a plain skip-forward arrow.
-10. **Speed** shows the phone's decimal separator ("1,1x" on a German phone, as in the prototype).
+9. **Lock screen skip icons:** plain skip back/forward arrows without seconds (architect's decision, commit ecc52b7; confirmed 2026-12-10). The seconds only appear on the in-app buttons.
+10. **Speed** always uses a dot ("1.1x"), whatever the phone language (architect, 2026-12-10; the prototype showed "1,1x").
 
 ## 7. Podcast settings → Playback effects
 Added after testing on the phone (architect's request, modelled on Pocket Casts): *Custom for this podcast* toggle,
@@ -79,9 +79,9 @@ global effects; turning it off drops the podcast's own effects. Same data as the
 - **Settings → Audiobooks:** speed, trim silence, volume boost, skip back, skip forward for all books (start: 1.0×, off, off, 15 s, 30 s).
 - **Storage & data use** shows "Audiobooks · 2 books · 340 MB"; *Delete all downloads* doesn't touch books.
 - **Stats:** "of which 31 hours audiobooks" under the total; books count in every number and the heatmap.
-- ❓ **Button before starting a book** says *Play · Chapter 01* (Continue once started); for a finished book the button is hidden and the progress line says "Finished · 13 chapters".
-- ❓ **Chapter titles** without a `podstash.json` come from the title tag (e.g. "Twig im Dunkelwald - 01"), as specified; a `chapters` list in `podstash.json` gives "Kapitel 01".
-- ❓ **Latest** sort orders books by when they were added (books have no release date).
+- **Book page button:** *Play · Chapter 01* before starting, *Continue* once started. A finished book shows "Finished · 13 chapters" and a **Listen again** button (to build, architect 2026-12-10): it marks every chapter unplayed (back to the start) and plays chapter 1; stats keep the first listen.
+- **Chapter titles** without a `podstash.json` come from the title tag (e.g. "Twig im Dunkelwald - 01"), as specified; a `chapters` list in `podstash.json` gives "Kapitel 01". (Confirmed 2026-12-10.)
+- **Latest** sort orders books by when they were added (books have no release date). (Confirmed 2026-12-10.)
 
 ## 10. Podcast page ⋮ menu (agreed 2026-12-10, modelled on Pocket Casts)
 The ⋮ next to *Search episodes* opens a sheet:
