@@ -37,7 +37,7 @@ Unfollow, Delete all downloads and Clear Up Next open a small sheet with the con
 |---|---|
 | Pull down on the library | refresh all feeds (accent ring) |
 | Long-press a library tile (sort = Drag & drop) | lift and reorder the grid |
-| Long-press an episode row | multi-select |
+| Long-press an episode row | multi-select; while selecting: Select all above / Select all / Select all below |
 | Long-press an Up Next row | Remove from Up Next / Move to top / Move to bottom |
 | Drag the ≡ handle in Up Next | reorder |
 | Swipe the full player down | collapse it |
@@ -49,8 +49,8 @@ Unfollow, Delete all downloads and Clear Up Next open a small sheet with the con
 1. **Discover:** only search, *Import OPML* and pasting a feed URL. Trending, Featured and Categories are left out: ARCHITECTURE §3 says "search only, no recommendations", and the iTunes API has no free charts for them.
 2. **Profile:** no gift, inbox, avatar, e-mail or *Account* button (podstash has no account). The page is a "Profile" title, the three numbers (Podcasts, Days listened, Days saved) and the rows Stats, Downloads, Settings. No *Files* row: audiobooks cover local files (decided 2026-12-10). The yearly-review banner appears once the review exists (v1.x).
 3. **Podcast page:** no star rating (no free source for ratings). The ⋮ menu next to episode search is modelled on Pocket Casts, see §10.
-4. **Multi-select bar:** *Archive* is left out because it would be identical to *Mark as played* (round 2: no archive state). The ⋮ offers *Select all* and *Mark as unplayed*.
-5. **Tapping an episode row** opens a sheet with its show notes and: Play · Play next · Add to end of Up Next · Mark as played/unplayed · Mark this and all older as played · Download/Remove download. The prototype only had the play button.
+4. **Multi-select bar:** Download · Mark as played · Play next · Add to end of Up Next · ⋮ (*Select all*, *Mark as unplayed*, *Remove download*). *Archive* is left out because it would be identical to *Mark as played* (round 2: no archive state). Long-pressing a row while selecting adds everything above or below it, including it (Pocket Casts, agreed 2026-12-10). Several episodes go to Up Next oldest first.
+5. **Tapping an episode row** opens the episode page (§11). The prototype only had the play button.
 6. **Profile → Downloads** lists downloaded episodes (prototype row had no screen).
 7. **Library search button** jumps to the Discover tab.
 8. **Removing a single episode from Up Next:** long-press a queue row → *Remove from Up Next* (stays unplayed and downloaded) · *Move to top* · *Move to bottom* (the first/last row hides the move that does nothing). Round 2 rejected swipe; agreed 2026-12-10.
@@ -92,4 +92,13 @@ The ⋮ next to *Search episodes* opens a sheet:
 - **Mark all as played** (Pocket Casts' *Archive all*; podstash has no archive state): asks first, red confirm.
 
 Sort and group are remembered per podcast (schema v4) and travel in the OPML export as `podstash:episodeSort` / `podstash:episodeGroup` (only when not the default). Search and *Show/Hide played* apply before sorting. Books keep their chapter order and have no ⋮ menu.
+
+## 11. Episode page (agreed 2026-12-10, modelled on Pocket Casts)
+Opened by tapping an episode row. Artwork with the podcast's glow, title, podcast name (tap: back to / open the podcast page), date · length ("39m left" once started, "Played" when played), a big play/pause button, then four actions:
+- **Download** shows the size (47 MB); then *Queued* / *Downloading* (tap cancels) / *Downloaded* (tap removes the file, toast).
+- **Up Next** asks *Play next* or *Play last*; when queued it reads *In Up Next* and a tap removes it.
+- **Mark played** / **Played** (tap marks unplayed).
+- **Played up to here:** marks this and all older episodes as played.
+
+Below: the show notes with tappable links (open in the browser). Plain-text notes get their bare URLs linked; paragraphs keep a blank line between them. The player's *Details* tab uses the same notes view. No transcript yet (v2, with the ad-detection server).
 
