@@ -57,7 +57,6 @@ import app.podstash.core.designsystem.component.TopBar
 import app.podstash.core.designsystem.component.bottomBorder
 import app.podstash.core.designsystem.theme.PodstashTheme
 import app.podstash.core.designsystem.theme.Radius
-import app.podstash.core.feed.ApplePodcastCharts
 import app.podstash.core.feed.ChartPodcast
 import app.podstash.core.feed.ITunesSearch
 import app.podstash.core.feed.PodcastGenre
@@ -122,14 +121,11 @@ class DiscoverViewModel
         private val search: ITunesSearch,
         private val sync: FeedSync,
         podcasts: PodcastRepository,
-        private val charts: ApplePodcastCharts,
+        private val charts: ChartCache,
         private val settings: SettingsRepository,
         private val previews: PodcastPreviews,
     ) : ViewModel() {
         private val ui = MutableStateFlow(DiscoverState())
-
-        /** Trending per store, loaded once per app session. */
-        private val trendingCache = mutableMapOf<ChartStore, List<ChartPodcast>>()
 
         val state: StateFlow<DiscoverState> =
             combine(ui, podcasts.observeLibrary()) { s, lib ->
@@ -158,20 +154,22 @@ class DiscoverViewModel
         }
 
         private suspend fun loadTrending(store: ChartStore) {
-            val cached = trendingCache[store]
+            val cached = charts.peekTrending(store)
             ui.update { it.copy(charts = ChartsState(store, cached)) }
             if (cached != null) return
             val loaded =
                 try {
-                    charts.withFeedUrls(charts.top(store.code, TRENDING_SIZE))
+                    charts.trending(store)
                 } catch (_: IOException) {
-                    ui.update { it.copy(charts = ChartsState(store, error = "Trending couldn't load. Check your connection.")) }
+                    ui.update { if (it.charts.store == store) it.copy(charts = ChartsState(store, error = TRENDING_ERROR)) else it }
                     return
                 }
-            trendingCache[store] = loaded
             // the store may have been switched while loading
             ui.update { if (it.charts.store == store) it.copy(charts = ChartsState(store, loaded)) else it }
         }
+
+        /** Tap on the error message. */
+        fun retryTrending() = viewModelScope.launch { loadTrending(state.value.charts.store) }
 
         fun setStore(store: ChartStore) = viewModelScope.launch { settings.update { it.copy(chartStore = store) } }
 
@@ -196,7 +194,7 @@ class DiscoverViewModel
         }
 
         private companion object {
-            const val TRENDING_SIZE = 25
+            const val TRENDING_ERROR = "Trending couldn't load. Tap to try again."
         }
     }
 
@@ -249,6 +247,7 @@ fun DiscoverScreen(
         focusSearch = focusSearch,
         onSearchFocused = onSearchFocused,
         onStore = { vm.setStore(it) },
+        onRetryTrending = { vm.retryTrending() },
         onOpenChart = { p -> showChartPreview(sheets, p, state.subscribed, vm::describe, subscribe, onOpenPodcast) },
         onOpenCategory = onOpenCategory,
     )
@@ -295,6 +294,7 @@ internal fun DiscoverContent(
     focusSearch: Boolean = false,
     onSearchFocused: () -> Unit = {},
     onStore: (ChartStore) -> Unit = {},
+    onRetryTrending: () -> Unit = {},
     onOpenChart: (ChartPodcast) -> Unit = {},
     onOpenCategory: (PodcastGenre) -> Unit = {},
 ) {
@@ -359,7 +359,7 @@ internal fun DiscoverContent(
             MenuRow(PsIcon.Book, bookProgress ?: "Add audiobook", { if (bookProgress == null) onAddAudiobook() }, chevron = true)
         }
         searchResults(state, onSubscribe, onOpenPodcast)
-        if (state.query.isBlank()) browse(state.charts, onStore, onOpenChart, onOpenCategory)
+        if (state.query.isBlank()) browse(state.charts, onStore, onRetryTrending, onOpenChart, onOpenCategory)
     }
 }
 
@@ -367,6 +367,7 @@ internal fun DiscoverContent(
 private fun androidx.compose.foundation.lazy.LazyListScope.browse(
     charts: ChartsState,
     onStore: (ChartStore) -> Unit,
+    onRetry: () -> Unit,
     onOpenChart: (ChartPodcast) -> Unit,
     onOpenCategory: (PodcastGenre) -> Unit,
 ) {
@@ -382,7 +383,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.browse(
     item(key = "trending") {
         when {
             charts.podcasts != null -> TrendingRow(charts.podcasts, onOpenChart)
-            charts.error != null -> StatusText(charts.error)
+            charts.error != null -> StatusText(charts.error, onRetry)
             else -> StatusText("Loading…")
         }
     }
@@ -446,7 +447,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
 }
 
 @Composable
-internal fun StatusText(text: String) = PsText(text, color = PodstashTheme.colors.textSecondary, modifier = Modifier.padding(16.dp))
+internal fun StatusText(
+    text: String,
+    onClick: (() -> Unit)? = null,
+) = PsText(
+    text,
+    color = PodstashTheme.colors.textSecondary,
+    modifier = (if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier).padding(16.dp),
+)
 
 @Composable
 internal fun ResultRow(

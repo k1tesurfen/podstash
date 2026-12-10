@@ -16,6 +16,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -61,8 +62,8 @@ data class PodcastGenre(
 }
 
 /**
- * Apple's free podcast charts, no key (design/FLOWS.md §6.1): top podcasts per store from the marketing-tools RSS
- * API, top per category from the older iTunes RSS charts, and the lookup API for the feed URLs the charts leave out.
+ * Apple's free podcast charts, no key (design/FLOWS.md §6.1): top podcasts per store and per category from the iTunes
+ * RSS charts (the marketing-tools API as fallback for the store chart), and the lookup API for the feed URLs.
  */
 @Singleton
 class ApplePodcastCharts
@@ -80,10 +81,32 @@ class ApplePodcastCharts
 
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** Top podcasts in a store ("us", "de"), best first. */
+        /** Charts are a nice-to-have: give up after 15 s instead of the feed client's 60 s read timeout. */
+        private val client = http.newBuilder().callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
+
+        private companion object {
+            const val TAG = "podstash.charts"
+            const val CALL_TIMEOUT_SECONDS = 15L
+        }
+
+        /**
+         * Top podcasts in a store ("us", "de"), best first. Read from the iTunes RSS chart, which answers in well under a
+         * second; the newer marketing-tools API sometimes takes 30 s or fails with HTTP 502, so it is only the fallback.
+         */
         suspend fun top(
             store: String,
             limit: Int = 25,
+        ): List<ChartPodcast> =
+            try {
+                get(itunesBase.newBuilder().addPathSegments("$store/rss/toppodcasts/limit=$limit/json").build(), ::parseGenreChart)
+            } catch (e: IOException) {
+                android.util.Log.w(TAG, "iTunes top chart failed, trying the marketing-tools API: $e")
+                topFromMarketingTools(store, limit)
+            }
+
+        private suspend fun topFromMarketingTools(
+            store: String,
+            limit: Int,
         ): List<ChartPodcast> =
             get(marketingBase.newBuilder().addPathSegments("$store/podcasts/top/$limit/podcasts.json").build()) { body ->
                 json.decodeFromString<TopResponse>(body).feed.results.map {
@@ -129,9 +152,17 @@ class ApplePodcastCharts
             parse: (String) -> T,
         ): T =
             withContext(Dispatchers.IO) {
-                http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                    if (!r.isSuccessful) throw IOException("Charts failed: HTTP ${r.code}")
-                    parse(r.body.string())
+                val start = System.nanoTime()
+
+                fun ms() = (System.nanoTime() - start) / 1_000_000
+                try {
+                    client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                        if (!r.isSuccessful) throw IOException("Charts failed: HTTP ${r.code}")
+                        parse(r.body.string()).also { android.util.Log.d(TAG, "${url.host}${url.encodedPath} ${ms()} ms") }
+                    }
+                } catch (e: IOException) {
+                    android.util.Log.w(TAG, "${url.host}${url.encodedPath} failed after ${ms()} ms: $e")
+                    throw e
                 }
             }
 

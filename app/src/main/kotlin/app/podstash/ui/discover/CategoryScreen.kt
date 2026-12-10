@@ -27,7 +27,6 @@ import app.podstash.core.data.sync.SubscribeResult
 import app.podstash.core.designsystem.component.PsText
 import app.podstash.core.designsystem.component.SubBar
 import app.podstash.core.designsystem.theme.PodstashTheme
-import app.podstash.core.feed.ApplePodcastCharts
 import app.podstash.core.feed.ChartPodcast
 import app.podstash.core.feed.SearchResult
 import app.podstash.core.model.ChartStore
@@ -62,7 +61,7 @@ class CategoryViewModel
     @AssistedInject
     constructor(
         @Assisted val genreId: Int,
-        private val charts: ApplePodcastCharts,
+        private val charts: ChartCache,
         private val settings: SettingsRepository,
         private val sync: FeedSync,
         private val previews: PodcastPreviews,
@@ -81,19 +80,23 @@ class CategoryViewModel
 
         init {
             viewModelScope.launch {
-                settings.settings.map { it.chartStore }.distinctUntilChanged().collect { store ->
-                    ui.update { it.copy(store = store, podcasts = null, error = null) }
-                    val loaded =
-                        try {
-                            charts.withFeedUrls(charts.topInGenre(store.code, genreId, CHART_SIZE))
-                        } catch (_: IOException) {
-                            ui.update { it.copy(error = "This chart couldn't load. Check your connection.") }
-                            return@collect
-                        }
-                    ui.update { if (it.store == store) it.copy(podcasts = loaded) else it }
-                }
+                settings.settings.map { it.chartStore }.distinctUntilChanged().collect { store -> load(store) }
             }
         }
+
+        private suspend fun load(store: ChartStore) {
+            ui.update { it.copy(store = store, podcasts = null, error = null) }
+            val loaded =
+                try {
+                    charts.category(store, genreId)
+                } catch (_: IOException) {
+                    ui.update { if (it.store == store) it.copy(error = "This chart couldn't load. Tap to try again.") else it }
+                    return
+                }
+            ui.update { if (it.store == store) it.copy(podcasts = loaded) else it }
+        }
+
+        fun retry() = viewModelScope.launch { load(ui.value.store) }
 
         fun setStore(store: ChartStore) = viewModelScope.launch { settings.update { it.copy(chartStore = store) } }
 
@@ -111,10 +114,6 @@ class CategoryViewModel
                 is SubscribeResult.AlreadySubscribed -> onDone("Already following", r.podcastId)
                 is SubscribeResult.Failed -> onDone("Couldn't add podcast: ${r.reason}", null)
             }
-        }
-
-        private companion object {
-            const val CHART_SIZE = 50
         }
     }
 
@@ -141,6 +140,7 @@ fun CategoryScreen(
         state = state,
         onBack = onBack,
         onStore = { vm.setStore(it) },
+        onRetry = { vm.retry() },
         onOpen = { p -> showChartPreview(sheets, p, state.subscribed, vm::describe, follow, onOpenPodcast) },
     )
 }
@@ -152,6 +152,7 @@ internal fun CategoryContent(
     onBack: () -> Unit,
     onStore: (ChartStore) -> Unit,
     onOpen: (ChartPodcast) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     val c = PodstashTheme.colors
     Column(Modifier.fillMaxSize()) {
@@ -183,7 +184,7 @@ internal fun CategoryContent(
                 }
 
                 state.error != null -> {
-                    item { StatusText(state.error) }
+                    item { StatusText(state.error, onRetry) }
                 }
 
                 else -> {

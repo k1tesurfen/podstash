@@ -9,7 +9,13 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// Robolectric: the client logs through android.util.Log
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37])
 class ApplePodcastChartsTest {
     private val server = MockWebServer()
     private lateinit var charts: ApplePodcastCharts
@@ -21,14 +27,23 @@ class ApplePodcastChartsTest {
 
     @After fun stop() = server.close()
 
-    @Test fun `top chart of a store`() =
+    @Test fun `top chart of a store comes from the fast iTunes chart`() =
         runTest {
+            server.enqueue(MockResponse.Builder().body(Fixtures.text("apple-top-itunes.json")).build())
+            val top = charts.top("us", limit = 2)
+            assertThat(top.map { it.title }).containsExactly("The Daily", "Crime Junkie").inOrder()
+            assertThat(top[0].artworkUrl).endsWith("/600x600bb.png")
+            assertThat(server.takeRequest().url.encodedPath).isEqualTo("/it/us/rss/toppodcasts/limit=2/json")
+        }
+
+    @Test fun `top chart falls back to the marketing-tools api when the iTunes chart fails`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().code(502).build())
             server.enqueue(MockResponse.Builder().body(Fixtures.text("apple-top.json")).build())
             val top = charts.top("us", limit = 2)
             assertThat(top.map { it.title }).containsExactly("The Daily", "Crime Junkie").inOrder()
-            assertThat(top[0].appleId).isEqualTo("1200361736")
             assertThat(top[0].genre).isEqualTo("News")
-            assertThat(top[0].artworkUrl).endsWith("/600x600bb.png")
+            assertThat(server.takeRequest().url.encodedPath).isEqualTo("/it/us/rss/toppodcasts/limit=2/json")
             assertThat(server.takeRequest().url.encodedPath).isEqualTo("/mt/us/podcasts/top/2/podcasts.json")
         }
 

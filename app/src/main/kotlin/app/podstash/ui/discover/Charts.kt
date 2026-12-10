@@ -30,12 +30,14 @@ import app.podstash.core.designsystem.component.OutlineButton
 import app.podstash.core.designsystem.component.PsText
 import app.podstash.core.designsystem.component.SegmentedControl
 import app.podstash.core.designsystem.theme.PodstashTheme
+import app.podstash.core.feed.ApplePodcastCharts
 import app.podstash.core.feed.ChartPodcast
 import app.podstash.core.feed.FeedClient
 import app.podstash.core.feed.FetchResult
 import app.podstash.core.feed.PodcastGenre
 import app.podstash.core.model.ChartStore
 import app.podstash.ui.common.ShowNotes
+import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,6 +48,48 @@ data class ChartsState(
     val podcasts: List<ChartPodcast>? = null,
     val error: String? = null,
 )
+
+/**
+ * Charts with feed URLs, kept for an hour for the whole app: Discover is rebuilt on every tab switch, and Apple's
+ * chart servers are sometimes slow. Failures are not cached, so the next visit (or a tap on the message) retries.
+ */
+@Singleton
+class ChartCache
+    @Inject
+    constructor(
+        private val charts: ApplePodcastCharts,
+        private val clock: Clock,
+    ) {
+        private val entries = ConcurrentHashMap<String, Pair<Long, List<ChartPodcast>>>()
+
+        suspend fun trending(store: ChartStore): List<ChartPodcast> =
+            cached("top/${store.code}") { charts.withFeedUrls(charts.top(store.code, TRENDING_SIZE)) }
+
+        suspend fun category(
+            store: ChartStore,
+            genreId: Int,
+        ): List<ChartPodcast> =
+            cached("genre/${store.code}/$genreId") {
+                charts.withFeedUrls(charts.topInGenre(store.code, genreId, CATEGORY_SIZE))
+            }
+
+        /** The cached chart if it is younger than an hour, else null (no network). */
+        fun peekTrending(store: ChartStore): List<ChartPodcast>? = fresh("top/${store.code}")
+
+        private fun fresh(key: String): List<ChartPodcast>? =
+            entries[key]?.takeIf { clock.millis() - it.first < TTL_MS }?.second
+
+        private suspend fun cached(
+            key: String,
+            load: suspend () -> List<ChartPodcast>,
+        ): List<ChartPodcast> = fresh(key) ?: load().also { entries[key] = clock.millis() to it }
+
+        private companion object {
+            const val TRENDING_SIZE = 25
+            const val CATEGORY_SIZE = 50
+            const val TTL_MS = 60 * 60 * 1000L
+        }
+    }
 
 /** Show descriptions for chart previews, read from the podcast's feed and kept for the app's lifetime. */
 @Singleton
