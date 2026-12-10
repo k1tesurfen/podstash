@@ -39,13 +39,13 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 data class CategoryState(
     val store: ChartStore = ChartStore.US,
@@ -80,20 +80,21 @@ class CategoryViewModel
 
         init {
             viewModelScope.launch {
-                settings.settings.map { it.chartStore }.distinctUntilChanged().collect { store -> load(store) }
+                settings.settings.map { it.chartStore }.distinctUntilChanged().collectLatest { store -> load(store) }
             }
         }
 
         private suspend fun load(store: ChartStore) {
             ui.update { it.copy(store = store, podcasts = null, error = null) }
-            val loaded =
-                try {
-                    charts.category(store, genreId)
-                } catch (_: IOException) {
-                    ui.update { if (it.store == store) it.copy(error = "This chart couldn't load. Tap to try again.") else it }
-                    return
+            charts.category(store, genreId).collect { load ->
+                ui.update {
+                    if (it.store != store) {
+                        it
+                    } else {
+                        it.copy(podcasts = load.podcasts, error = "This chart couldn't load. Tap to try again.".takeIf { load.failed })
+                    }
                 }
-            ui.update { if (it.store == store) it.copy(podcasts = loaded) else it }
+            }
         }
 
         fun retry() = viewModelScope.launch { load(ui.value.store) }

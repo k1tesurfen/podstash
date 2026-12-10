@@ -72,6 +72,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -134,7 +135,7 @@ class DiscoverViewModel
 
         init {
             viewModelScope.launch {
-                settings.settings.map { it.chartStore }.distinctUntilChanged().collect { store -> loadTrending(store) }
+                settings.settings.map { it.chartStore }.distinctUntilChanged().collectLatest { store -> loadTrending(store) }
             }
             viewModelScope.launch {
                 ui.map { it.query.trim() }.distinctUntilChanged().debounce(400).collect { q ->
@@ -153,19 +154,18 @@ class DiscoverViewModel
             }
         }
 
+        /** Stored chart at once, a fresh one only when it is a day old (ChartCache). */
         private suspend fun loadTrending(store: ChartStore) {
-            val cached = charts.peekTrending(store)
-            ui.update { it.copy(charts = ChartsState(store, cached)) }
-            if (cached != null) return
-            val loaded =
-                try {
-                    charts.trending(store)
-                } catch (_: IOException) {
-                    ui.update { if (it.charts.store == store) it.copy(charts = ChartsState(store, error = TRENDING_ERROR)) else it }
-                    return
+            ui.update { it.copy(charts = ChartsState(store)) }
+            charts.trending(store).collect { load ->
+                ui.update {
+                    if (it.charts.store != store) {
+                        it
+                    } else {
+                        it.copy(charts = ChartsState(store, load.podcasts, TRENDING_ERROR.takeIf { load.failed }))
+                    }
                 }
-            // the store may have been switched while loading
-            ui.update { if (it.charts.store == store) it.copy(charts = ChartsState(store, loaded)) else it }
+            }
         }
 
         /** Tap on the error message. */

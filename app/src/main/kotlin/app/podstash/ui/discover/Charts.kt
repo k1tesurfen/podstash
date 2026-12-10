@@ -1,5 +1,6 @@
 package app.podstash.ui.discover
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,19 @@ import app.podstash.core.feed.FetchResult
 import app.podstash.core.feed.PodcastGenre
 import app.podstash.core.model.ChartStore
 import app.podstash.ui.common.ShowNotes
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.IOException
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -49,9 +63,17 @@ data class ChartsState(
     val error: String? = null,
 )
 
+/** What a chart screen shows: the podcasts (null while there are none yet) or that loading failed. */
+data class ChartLoad(
+    val podcasts: List<ChartPodcast>?,
+    val failed: Boolean = false,
+)
+
 /**
- * Charts with feed URLs, kept for an hour for the whole app: Discover is rebuilt on every tab switch, and Apple's
- * chart servers are sometimes slow. Failures are not cached, so the next visit (or a tap on the message) retries.
+ * Charts with feed URLs, kept in memory and on disk for a day (architect 2026-12-10: charts change slowly, waiting is
+ * worse). A chart shows its stored copy at once, even after a restart, and is only fetched again when it is older than
+ * a day. Fetches run in the cache's own scope, so leaving Discover mid-load doesn't cancel them, and a second visit
+ * joins the running fetch instead of starting another.
  */
 @Singleton
 class ChartCache
@@ -59,35 +81,85 @@ class ChartCache
     constructor(
         private val charts: ApplePodcastCharts,
         private val clock: Clock,
+        @ApplicationContext context: Context,
     ) {
-        private val entries = ConcurrentHashMap<String, Pair<Long, List<ChartPodcast>>>()
+        @Serializable
+        private data class Entry(
+            val savedAt: Long,
+            val podcasts: List<ChartPodcast>,
+        )
 
-        suspend fun trending(store: ChartStore): List<ChartPodcast> =
-            cached("top/${store.code}") { charts.withFeedUrls(charts.top(store.code, TRENDING_SIZE)) }
+        private val dir = File(context.cacheDir, "charts")
+        private val json = Json { ignoreUnknownKeys = true }
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val memory = ConcurrentHashMap<String, Entry>()
+        private val running = ConcurrentHashMap<String, Deferred<List<ChartPodcast>>>()
 
-        suspend fun category(
+        fun trending(store: ChartStore): Flow<ChartLoad> =
+            load("top-${store.code}") { charts.withFeedUrls(charts.top(store.code, TRENDING_SIZE)) }
+
+        fun category(
             store: ChartStore,
             genreId: Int,
-        ): List<ChartPodcast> =
-            cached("genre/${store.code}/$genreId") {
+        ): Flow<ChartLoad> =
+            load("genre-${store.code}-$genreId") {
                 charts.withFeedUrls(charts.topInGenre(store.code, genreId, CATEGORY_SIZE))
             }
 
-        /** The cached chart if it is younger than an hour, else null (no network). */
-        fun peekTrending(store: ChartStore): List<ChartPodcast>? = fresh("top/${store.code}")
-
-        private fun fresh(key: String): List<ChartPodcast>? =
-            entries[key]?.takeIf { clock.millis() - it.first < TTL_MS }?.second
-
-        private suspend fun cached(
+        /** Stored copy first (any age), then a fresh one if the copy is missing or older than a day. */
+        private fun load(
             key: String,
-            load: suspend () -> List<ChartPodcast>,
-        ): List<ChartPodcast> = fresh(key) ?: load().also { entries[key] = clock.millis() to it }
+            fetch: suspend () -> List<ChartPodcast>,
+        ): Flow<ChartLoad> =
+            flow {
+                val stored = memory[key] ?: withContext(Dispatchers.IO) { read(key) }?.also { memory[key] = it }
+                if (stored != null) emit(ChartLoad(stored.podcasts))
+                if (stored != null && clock.millis() - stored.savedAt < TTL_MS) return@flow
+                try {
+                    emit(ChartLoad(fetchOnce(key, fetch)))
+                } catch (_: IOException) {
+                    // an old copy stays on screen; only an empty screen shows the error
+                    if (stored == null) emit(ChartLoad(null, failed = true))
+                }
+            }
+
+        private suspend fun fetchOnce(
+            key: String,
+            fetch: suspend () -> List<ChartPodcast>,
+        ): List<ChartPodcast> {
+            val job =
+                running.computeIfAbsent(key) {
+                    scope.async {
+                        try {
+                            fetch().also { podcasts ->
+                                val entry = Entry(clock.millis(), podcasts)
+                                memory[key] = entry
+                                write(key, entry)
+                            }
+                        } finally {
+                            running.remove(key)
+                        }
+                    }
+                }
+            return job.await()
+        }
+
+        private fun read(key: String): Entry? = runCatching { json.decodeFromString<Entry>(File(dir, "$key.json").readText()) }.getOrNull()
+
+        private fun write(
+            key: String,
+            entry: Entry,
+        ) {
+            runCatching {
+                dir.mkdirs()
+                File(dir, "$key.json").writeText(json.encodeToString(entry))
+            }
+        }
 
         private companion object {
             const val TRENDING_SIZE = 25
             const val CATEGORY_SIZE = 50
-            const val TTL_MS = 60 * 60 * 1000L
+            const val TTL_MS = 24 * 60 * 60 * 1000L
         }
     }
 

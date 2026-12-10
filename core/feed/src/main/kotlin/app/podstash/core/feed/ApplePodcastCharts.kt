@@ -21,6 +21,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** One podcast in an Apple chart. [feedUrl] is filled by [ApplePodcastCharts.withFeedUrls]; null if Apple has none. */
+@Serializable
 data class ChartPodcast(
     val appleId: String,
     val title: String,
