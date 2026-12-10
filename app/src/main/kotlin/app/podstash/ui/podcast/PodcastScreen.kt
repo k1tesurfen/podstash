@@ -82,6 +82,7 @@ fun PodcastScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onPlay: (String) -> Unit,
+    onOpenEpisode: (String) -> Unit,
     vm: PodcastViewModel = hiltViewModel<PodcastViewModel, PodcastViewModel.Factory>(key = podcastId) { it.create(podcastId) },
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -116,12 +117,16 @@ fun PodcastScreen(
                     vm.markSelectedPlayed { toast("$it marked played") }
                 }
 
-                override fun selectionQueue() {
-                    vm.queueSelected { toast("$it added to Up Next") }
+                override fun selectionPlayNext() {
+                    vm.queueSelected(top = true) { toast("$it will play next") }
                 }
 
-                override fun selectionRemoveDownload() {
-                    vm.removeSelectedDownloads { toast("$it downloads removed") }
+                override fun selectionQueue() {
+                    vm.queueSelected(top = false) { toast("$it added to the end of Up Next") }
+                }
+
+                override fun selectionDownload() {
+                    vm.downloadSelected { toast("$it queued for download") }
                 }
 
                 override fun selectionMenu() =
@@ -134,11 +139,31 @@ fun PodcastScreen(
                             vm.markSelectedUnplayed { toast("$it marked unplayed") }
                             dismiss()
                         }, compact = true)
+                        MenuRow(PsIcon.Close, "Remove download", {
+                            vm.removeSelectedDownloads { toast("$it downloads removed") }
+                            dismiss()
+                        }, compact = true)
+                    }
+
+                override fun selectRange(id: String) =
+                    sheets.show(null) { dismiss ->
+                        MenuRow(PsIcon.ChevronUp, "Select all above", {
+                            vm.selectAbove(id)
+                            dismiss()
+                        }, compact = true)
+                        MenuRow(PsIcon.CheckCircle, "Select all", {
+                            vm.selectAll()
+                            dismiss()
+                        }, compact = true)
+                        MenuRow(PsIcon.ChevronDown, "Select all below", {
+                            vm.selectBelow(id)
+                            dismiss()
+                        }, compact = true)
                     }
 
                 override fun subscribedTapped() = toast("Unfollow lives on the podcast settings page")
 
-                override fun openEpisode(e: Episode) = sheets.show(e.title) { dismiss -> EpisodeSheet(e, vm, onPlay, dismiss) }
+                override fun openEpisode(e: Episode) = onOpenEpisode(e.id)
 
                 override fun episodeMenu() {
                     val p = state.podcast ?: return
@@ -236,9 +261,14 @@ interface PodcastActions {
 
     fun selectionPlayed()
 
+    fun selectionPlayNext()
+
     fun selectionQueue()
 
-    fun selectionRemoveDownload()
+    fun selectionDownload()
+
+    /** Long-press while selecting: Select all above / all / below. */
+    fun selectRange(id: String)
 
     fun selectionMenu()
 
@@ -279,7 +309,7 @@ fun PodcastContent(
                             playing = state.playing && e.id == state.playingId,
                             queued = e.id in state.queued,
                             onClick = { if (state.selecting) actions.toggleSelect(e.id) else actions.openEpisode(e) },
-                            onLongClick = { if (!state.selecting) actions.longPress(e.id) },
+                            onLongClick = { if (state.selecting) actions.selectRange(e.id) else actions.longPress(e.id) },
                             onPlay = { onPlay(e.id) },
                         )
                     }
@@ -547,73 +577,12 @@ private fun SelectionBar(
         ProvideContentColor(c.textOnAccent) {
             IconButton(PsIcon.Back, "Exit selection", actions::exitSelection)
             PsText(count.toString(), style = PodstashTheme.type.title, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            IconButton(PsIcon.Close, "Remove download", actions::selectionRemoveDownload)
+            IconButton(PsIcon.Download, "Download", actions::selectionDownload)
             IconButton(PsIcon.CheckCircle, "Mark as played", actions::selectionPlayed)
-            IconButton(PsIcon.ListPlus, "Add to Up Next", actions::selectionQueue)
+            IconButton(PsIcon.ListPlus, "Play next", actions::selectionPlayNext)
+            IconButton(PsIcon.UpNext, "Add to end of Up Next", actions::selectionQueue)
             IconButton(PsIcon.More, "More", actions::selectionMenu)
         }
-    }
-}
-
-/** Tapping an episode row: notes and actions (not in the prototype; see design/FLOWS.md). */
-@Composable
-private fun EpisodeSheet(
-    e: Episode,
-    vm: PodcastViewModel,
-    onPlay: (String) -> Unit,
-    dismiss: () -> Unit,
-) {
-    val c = PodstashTheme.colors
-    val notes = HtmlCompat.fromHtml(e.description, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
-    PsText(
-        listOfNotNull(Format.date(e.publishedAt), Format.minutes(e.durationMs).takeIf { e.durationMs > 0 }).joinToString(" · "),
-        style = PodstashTheme.type.overline,
-        color = c.textSecondary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-    )
-    if (notes.isNotEmpty()) {
-        Box(Modifier.heightIn(max = 220.dp).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-            PsText(notes, style = PodstashTheme.type.label, color = c.textSecondary)
-        }
-        Spacer(Modifier.height(12.dp))
-    }
-    MenuRow(PsIcon.Play, "Play", {
-        onPlay(e.id)
-        dismiss()
-    }, compact = true)
-    MenuRow(PsIcon.ListPlus, "Play next", {
-        vm.addToQueue(e.id, top = true)
-        dismiss()
-    }, compact = true)
-    MenuRow(PsIcon.UpNext, "Add to end of Up Next", {
-        vm.addToQueue(e.id, top = false)
-        dismiss()
-    }, compact = true)
-    if (e.isPlayed) {
-        MenuRow(PsIcon.Refresh, "Mark as unplayed", {
-            vm.markUnplayed(e.id)
-            dismiss()
-        }, compact = true)
-    } else {
-        MenuRow(PsIcon.CheckCircle, "Mark as played", {
-            vm.markPlayed(e.id)
-            dismiss()
-        }, compact = true)
-    }
-    MenuRow(PsIcon.Archive, "Mark this and all older as played", {
-        vm.markThisAndOlder(e.id)
-        dismiss()
-    }, compact = true)
-    if (e.isDownloaded) {
-        MenuRow(PsIcon.Close, "Remove download", {
-            vm.removeDownload(e.id)
-            dismiss()
-        }, compact = true)
-    } else {
-        MenuRow(PsIcon.Download, "Download", {
-            vm.download(e.id)
-            dismiss()
-        }, compact = true)
     }
 }
 

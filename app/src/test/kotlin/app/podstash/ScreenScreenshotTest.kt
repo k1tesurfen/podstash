@@ -358,6 +358,24 @@ abstract class MoreScreensScreenshotTest(
             UpNextContent(f.nowPlaying, queue, {}, {}, {}, {})
         }
 
+    @Test fun episode() =
+        snap("screen_episode", Tab.LIBRARY) {
+            val item = f.nowPlaying.item!!
+            val notes =
+                "<p>Three kingdoms, one peninsula and centuries of rivalry.</p>" +
+                    "<p>Sign up at <a href=\"https://example.com/subscribe\">example.com/subscribe</a> for ad-free episodes.</p>"
+            app.podstash.ui.podcast.EpisodeContent(
+                app.podstash.ui.podcast.EpisodeState(
+                    item.copy(episode = item.episode.copy(description = notes, sizeBytes = 74_000_000)),
+                    queued = true,
+                ),
+                {},
+                {},
+                {},
+                NoEpisodeActions,
+            )
+        }
+
     @Test fun upNextEmpty() = snap("screen_upnext_empty", Tab.UP_NEXT) { UpNextContent(f.nowPlaying, emptyList(), {}, {}, {}, {}) }
 
     @Test fun discover() =
@@ -461,7 +479,11 @@ private object NoPodcastActions : PodcastActions {
 
     override fun selectionQueue() = Unit
 
-    override fun selectionRemoveDownload() = Unit
+    override fun selectionDownload() = Unit
+
+    override fun selectionPlayNext() = Unit
+
+    override fun selectRange(id: String) = Unit
 
     override fun selectionMenu() = Unit
 
@@ -518,3 +540,13 @@ class DarkMoreScreensTest : MoreScreensScreenshotTest(ThemeMode.DARK)
 class ExtraDarkMoreScreensTest : MoreScreensScreenshotTest(ThemeMode.EXTRA_DARK)
 
 class LightMoreScreensTest : MoreScreensScreenshotTest(ThemeMode.LIGHT)
+
+private object NoEpisodeActions : app.podstash.ui.podcast.EpisodeActions {
+    override fun download() = Unit
+
+    override fun upNext() = Unit
+
+    override fun played() = Unit
+
+    override fun thisAndOlder() = Unit
+}

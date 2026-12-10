@@ -29,7 +29,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.text.HtmlCompat
 import app.podstash.core.designsystem.component.Artwork
 import app.podstash.core.designsystem.component.FxName
 import app.podstash.core.designsystem.component.FxRow
@@ -226,18 +225,10 @@ fun PlayerScreen(
             } else {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                     PsText(item.episode.title, style = PodstashTheme.type.headline, modifier = Modifier.padding(bottom = 8.dp))
-                    val notes = HtmlCompat.fromHtml(item.episode.description, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
-                    PsText(
-                        notes.ifEmpty { "No show notes for this episode." },
+                    app.podstash.ui.common.ShowNotes(
+                        item.episode.description,
                         color = c.textSecondary,
-                        style =
-                            PodstashTheme.type.body.copy(
-                                lineHeight =
-                                    (
-                                        16 *
-                                            1.55
-                                    ).sp,
-                            ),
+                        style = PodstashTheme.type.body.copy(lineHeight = (16 * 1.55).sp),
                     )
                 }
             }

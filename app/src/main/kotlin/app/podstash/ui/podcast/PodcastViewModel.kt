@@ -130,6 +130,21 @@ class PodcastViewModel
 
         fun selectAll() = ui.update { it.copy(selection = state.value.visible.map { e -> e.id }.toSet()) }
 
+        /** Long-press while selecting: adds every visible episode above (or below) [id], including it. */
+        fun selectAbove(id: String) = selectRange(id, above = true)
+
+        fun selectBelow(id: String) = selectRange(id, above = false)
+
+        private fun selectRange(
+            id: String,
+            above: Boolean,
+        ) = ui.update {
+            val ids = state.value.visible.map { e -> e.id }
+            val i = ids.indexOf(id)
+            if (i < 0) return@update it
+            it.copy(selection = it.selection + (if (above) ids.subList(0, i + 1) else ids.subList(i, ids.size)))
+        }
+
         fun clearSelection() = ui.update { it.copy(selection = emptySet()) }
 
         fun markSelectedPlayed(onDone: (Int) -> Unit) =
@@ -144,10 +159,19 @@ class PodcastViewModel
                 onDone(ids.size)
             }
 
-        fun queueSelected(onDone: (Int) -> Unit) =
+        /** Oldest first, so a run of episodes plays in release order whether it goes to the top or the end. */
+        fun queueSelected(
+            top: Boolean,
+            onDone: (Int) -> Unit,
+        ) = withSelection { ids ->
+            val ordered = state.value.episodes.filter { it.id in ids }.sortedBy { it.publishedAt }.map { it.id }
+            if (top) queue.addToTop(ordered) else queue.addToBottom(ordered)
+            onDone(ids.size)
+        }
+
+        fun downloadSelected(onDone: (Int) -> Unit) =
             withSelection { ids ->
-                val ordered = state.value.episodes.filter { it.id in ids }.sortedBy { it.publishedAt }.map { it.id }
-                queue.addToBottom(ordered)
+                episodes.requestDownload(ids)
                 onDone(ids.size)
             }
 

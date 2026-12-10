@@ -45,6 +45,12 @@ sealed interface Destination : NavKey {
     override val tab = Tab.LIBRARY
 }
 
+/** Episode details page; [tab] keeps the bottom-nav highlight of the screen it was opened from. */
+@Serializable data class EpisodeDest(
+    val episodeId: String,
+    override val tab: Tab = Tab.LIBRARY,
+) : Destination
+
 @Serializable data object StatsDest : Destination {
     override val tab = Tab.PROFILE
 }

@@ -64,6 +64,7 @@ import app.podstash.ui.library.LibraryViewModel
 import app.podstash.ui.nav.Destination
 import app.podstash.ui.nav.DiscoverDest
 import app.podstash.ui.nav.DownloadsDest
+import app.podstash.ui.nav.EpisodeDest
 import app.podstash.ui.nav.LibraryDest
 import app.podstash.ui.nav.PodcastDest
 import app.podstash.ui.nav.PodcastEffectsDest
@@ -77,6 +78,7 @@ import app.podstash.ui.nav.UpNextDest
 import app.podstash.ui.nav.root
 import app.podstash.ui.player.PlayerActions
 import app.podstash.ui.player.PlayerScreen
+import app.podstash.ui.podcast.EpisodeScreen
 import app.podstash.ui.podcast.PodcastScreen
 import app.podstash.ui.profile.DownloadsScreen
 import app.podstash.ui.profile.ProfileScreen
@@ -172,6 +174,22 @@ fun PodstashApp(vm: AppViewModel = hiltViewModel()) {
                                     onBack = { backStack.removeAt(backStack.lastIndex) },
                                     onOpenSettings = { navigate(PodcastSettingsDest(key.podcastId)) },
                                     onPlay = { vm.play(it) },
+                                    onOpenEpisode = { navigate(EpisodeDest(it)) },
+                                )
+                            }
+                            entry<EpisodeDest> { key ->
+                                EpisodeScreen(
+                                    episodeId = key.episodeId,
+                                    onBack = { backStack.removeAt(backStack.lastIndex) },
+                                    onPlay = { vm.play(it) },
+                                    onOpenPodcast = { podcastId ->
+                                        // coming from that podcast's page: go back instead of stacking it twice
+                                        if (backStack.getOrNull(backStack.lastIndex - 1) == PodcastDest(podcastId)) {
+                                            backStack.removeAt(backStack.lastIndex)
+                                        } else {
+                                            navigate(PodcastDest(podcastId))
+                                        }
+                                    },
                                 )
                             }
                             entry<PodcastSettingsDest> { key ->
