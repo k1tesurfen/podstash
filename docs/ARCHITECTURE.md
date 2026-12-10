@@ -26,7 +26,8 @@ marked as played.
 - No Android Auto and no Wear OS app yet, but the architecture is prepared for both (§8).
 - No paid / private feeds.
 - No playlists (the Up Next queue is the only list), no folders, no starring, no bookmarks, no sharing,
-  no new-episode notifications, no recommendations (design review round 1, see `design/DECISIONS.md`).
+  no new-episode notifications, no personalised recommendations (design review round 1, see `design/DECISIONS.md`).
+  Discover shows Apple's public charts (Trending, Categories) since 2026-12-10, the same for everyone.
 
 ## 2. Devices & SDK levels
 
@@ -54,7 +55,7 @@ marked as played.
 | Networking | **OkHttp** | Conditional GET (ETag / Last-Modified) for feeds |
 | Feed parsing | Our own streaming parser on `XmlPullParser` (RSS 2.0, iTunes namespace, Podcasting 2.0 tags where useful, OPML) | Full control over edge cases and our custom OPML attribute (§4.6) |
 | Serialization | kotlinx.serialization | iTunes Search API responses, OPML extras |
-| Discovery | **iTunes Search API** (free, no key) | Search only, no recommendations |
+| Discovery | **iTunes Search API** + **Apple podcast charts** (free, no key) | Search; Trending and Categories from Apple's public charts (US or DE store), no personalised recommendations |
 | Images | **Coil 3** | Disk cache for cover art |
 | Background work | **WorkManager** | Periodic feed refresh, downloads, cleanup |
 | DI | **Hilt** | |
@@ -279,4 +280,5 @@ Decisions made while implementing, with the reason. Versions live in `gradle/lib
 | 2026-12-06 | Library: drag & drop reorders within a section (podcasts / audiobooks); *Latest* sorts books by when they were added; *Name* uses natural order | Books have no release dates. The grid drag now works on item keys, which also fixed an off-by-one with the top bar |
 | 2026-12-06 | Stats: imported totals count as podcasts; Profile's *Podcasts* number excludes books | Pocket Casts history has no audiobooks |
 | 2026-12-10 | Schema v4 (Room auto-migration, tested with v3 data): `podcast.episodeSort` (default `NEWEST`), `podcast.episodeGroup` (default `NONE`) | Podcast page ⋮ menu remembers sort and grouping per podcast (design/FLOWS.md §10). Sorting/grouping is pure (`EpisodeOrder` in `:core:model`) |
+| 2026-12-10 | Discover charts: top per store from `rss.marketingtools.apple.com/api/v2/<store>/podcasts/top/25`, top per category from `itunes.apple.com/<store>/rss/toppodcasts/limit=50/genre=<id>/json`, feed URLs via one batched `itunes.apple.com/lookup`; store US or DE in settings (`discover.chartStore`, default US) | Architect's request (design/FLOWS.md §6.1). Free, no key, no tracking; Trending is cached per store for the app session. Tapping a chart podcast opens a preview (description read from its feed) instead of following right away |
 | 2026-12-10 | Screenshot tests are split into two classes per theme (`…ScreensTest`, `…MoreScreensTest`) | Robolectric's native renderer returned an empty frame for one screen depending on which test ran first in the JVM; JUnit's order is hash-based and the Robolectric runner ignores `@FixMethodOrder` |

@@ -61,6 +61,7 @@ import app.podstash.ui.discover.DiscoverScreen
 import app.podstash.ui.library.LibraryMenu
 import app.podstash.ui.library.LibraryScreen
 import app.podstash.ui.library.LibraryViewModel
+import app.podstash.ui.nav.CategoryDest
 import app.podstash.ui.nav.Destination
 import app.podstash.ui.nav.DiscoverDest
 import app.podstash.ui.nav.DownloadsDest
@@ -167,6 +168,7 @@ fun PodstashApp(vm: AppViewModel = hiltViewModel()) {
                             entry<DiscoverDest> {
                                 DiscoverScreen(
                                     onOpenPodcast = { navigate(PodcastDest(it)) },
+                                    onOpenCategory = { navigate(CategoryDest(it.id, it.name)) },
                                     focusSearch = focusDiscoverSearch,
                                     onSearchFocused = { focusDiscoverSearch = false },
                                 )
@@ -188,6 +190,14 @@ fun PodstashApp(vm: AppViewModel = hiltViewModel()) {
                                     onOpenSettings = { navigate(PodcastSettingsDest(key.podcastId)) },
                                     onPlay = { vm.play(it) },
                                     onOpenEpisode = { navigate(EpisodeDest(it)) },
+                                )
+                            }
+                            entry<CategoryDest> { key ->
+                                app.podstash.ui.discover.CategoryScreen(
+                                    genreId = key.genreId,
+                                    name = key.name,
+                                    onBack = { backStack.removeAt(backStack.lastIndex) },
+                                    onOpenPodcast = { navigate(PodcastDest(it)) },
                                 )
                             }
                             entry<EpisodeDest> { key ->

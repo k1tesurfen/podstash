@@ -72,6 +72,7 @@ class SettingsRepository
             val sort = stringPreferencesKey("library.sort")
             val layout = stringPreferencesKey("library.layout")
             val badges = booleanPreferencesKey("library.badges")
+            val chartStore = stringPreferencesKey("discover.chartStore")
             val theme = stringPreferencesKey("appearance.theme")
             val accent = stringPreferencesKey("appearance.accent")
             val refresh = intPreferencesKey("refresh.intervalMinutes")
@@ -117,6 +118,7 @@ class SettingsRepository
                 librarySort = enumOr(this[K.sort], d.librarySort),
                 libraryLayout = enumOr(this[K.layout], d.libraryLayout),
                 showUnplayedBadges = this[K.badges] ?: d.showUnplayedBadges,
+                chartStore = enumOr(this[K.chartStore], d.chartStore),
                 appearance = Appearance(enumOr(this[K.theme], d.appearance.theme), enumOr(this[K.accent], d.appearance.accent)),
                 refreshIntervalMinutes = this[K.refresh] ?: d.refreshIntervalMinutes,
             )
@@ -151,6 +153,7 @@ class SettingsRepository
             this[K.sort] = s.librarySort.name
             this[K.layout] = s.libraryLayout.name
             this[K.badges] = s.showUnplayedBadges
+            this[K.chartStore] = s.chartStore.name
             this[K.theme] = s.appearance.theme.name
             this[K.accent] = s.appearance.accent.name
             this[K.refresh] = s.refreshIntervalMinutes

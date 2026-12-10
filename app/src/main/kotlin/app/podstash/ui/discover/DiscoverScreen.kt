@@ -44,6 +44,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.podstash.core.data.repository.PodcastRepository
+import app.podstash.core.data.settings.SettingsRepository
 import app.podstash.core.data.sync.FeedSync
 import app.podstash.core.data.sync.SubscribeResult
 import app.podstash.core.designsystem.component.Artwork
@@ -56,11 +57,16 @@ import app.podstash.core.designsystem.component.TopBar
 import app.podstash.core.designsystem.component.bottomBorder
 import app.podstash.core.designsystem.theme.PodstashTheme
 import app.podstash.core.designsystem.theme.Radius
+import app.podstash.core.feed.ApplePodcastCharts
+import app.podstash.core.feed.ChartPodcast
 import app.podstash.core.feed.ITunesSearch
+import app.podstash.core.feed.PodcastGenre
 import app.podstash.core.feed.SearchResult
+import app.podstash.core.model.ChartStore
 import app.podstash.core.model.Podcast
 import app.podstash.core.model.StableIds
 import app.podstash.ui.common.LocalChromePadding
+import app.podstash.ui.common.LocalSheetHost
 import app.podstash.ui.common.LocalToaster
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
@@ -72,6 +78,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
@@ -85,6 +92,8 @@ data class DiscoverState(
     val pending: Set<String> = emptySet(),
     /** Followed podcasts and audiobooks, searched locally (instantly, offline too) before the iTunes results. */
     val library: List<Podcast> = emptyList(),
+    /** Trending (shown while the search field is empty). */
+    val charts: ChartsState = ChartsState(),
 ) {
     /** A pasted feed URL instead of a search term. */
     val isUrl: Boolean get() = query.trim().let { it.startsWith("http://") || it.startsWith("https://") }
@@ -113,8 +122,14 @@ class DiscoverViewModel
         private val search: ITunesSearch,
         private val sync: FeedSync,
         podcasts: PodcastRepository,
+        private val charts: ApplePodcastCharts,
+        private val settings: SettingsRepository,
+        private val previews: PodcastPreviews,
     ) : ViewModel() {
         private val ui = MutableStateFlow(DiscoverState())
+
+        /** Trending per store, loaded once per app session. */
+        private val trendingCache = mutableMapOf<ChartStore, List<ChartPodcast>>()
 
         val state: StateFlow<DiscoverState> =
             combine(ui, podcasts.observeLibrary()) { s, lib ->
@@ -122,6 +137,9 @@ class DiscoverViewModel
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverState())
 
         init {
+            viewModelScope.launch {
+                settings.settings.map { it.chartStore }.distinctUntilChanged().collect { store -> loadTrending(store) }
+            }
             viewModelScope.launch {
                 ui.map { it.query.trim() }.distinctUntilChanged().debounce(400).collect { q ->
                     if (q.length < 2 || q.startsWith("http")) {
@@ -138,6 +156,26 @@ class DiscoverViewModel
                 }
             }
         }
+
+        private suspend fun loadTrending(store: ChartStore) {
+            val cached = trendingCache[store]
+            ui.update { it.copy(charts = ChartsState(store, cached)) }
+            if (cached != null) return
+            val loaded =
+                try {
+                    charts.withFeedUrls(charts.top(store.code, TRENDING_SIZE))
+                } catch (_: IOException) {
+                    ui.update { it.copy(charts = ChartsState(store, error = "Trending couldn't load. Check your connection.")) }
+                    return
+                }
+            trendingCache[store] = loaded
+            // the store may have been switched while loading
+            ui.update { if (it.charts.store == store) it.copy(charts = ChartsState(store, loaded)) else it }
+        }
+
+        fun setStore(store: ChartStore) = viewModelScope.launch { settings.update { it.copy(chartStore = store) } }
+
+        suspend fun describe(feedUrl: String): String? = previews.description(feedUrl)
 
         fun setQuery(q: String) {
             ui.value = ui.value.copy(query = q)
@@ -156,12 +194,17 @@ class DiscoverViewModel
                 is SubscribeResult.Failed -> onDone("Couldn't add podcast: ${r.reason}", null)
             }
         }
+
+        private companion object {
+            const val TRENDING_SIZE = 25
+        }
     }
 
 /** Discover (prototype `discover()`): iTunes search (own library first), paste a feed URL, import OPML, add audiobooks. */
 @Composable
 fun DiscoverScreen(
     onOpenPodcast: (String) -> Unit,
+    onOpenCategory: (PodcastGenre) -> Unit = {},
     focusSearch: Boolean = false,
     onSearchFocused: () -> Unit = {},
     vm: DiscoverViewModel = hiltViewModel(),
@@ -174,6 +217,7 @@ fun DiscoverScreen(
     val progress by opml.progress.collectAsStateWithLifecycle()
     val bookProgress by books.progress.collectAsStateWithLifecycle()
     val toast = LocalToaster.current
+    val sheets = LocalSheetHost.current
     val resolver = LocalContext.current.contentResolver
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -183,7 +227,7 @@ fun DiscoverScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri?.let { books.start(resolver, it) }
         }
-    val subscribe = { url: String ->
+    val subscribe: (String) -> Unit = { url ->
         vm.subscribe(url) { msg, id ->
             toast(msg)
             id?.let(onOpenPodcast)
@@ -204,7 +248,37 @@ fun DiscoverScreen(
         onOpenPodcast = onOpenPodcast,
         focusSearch = focusSearch,
         onSearchFocused = onSearchFocused,
+        onStore = { vm.setStore(it) },
+        onOpenChart = { p -> showChartPreview(sheets, p, state.subscribed, vm::describe, subscribe, onOpenPodcast) },
+        onOpenCategory = onOpenCategory,
     )
+}
+
+/** Tapping a chart podcast: preview sheet with Follow / Open (shared with the category page). */
+internal fun showChartPreview(
+    sheets: app.podstash.ui.common.SheetHostState,
+    p: ChartPodcast,
+    subscribed: Set<String>,
+    describe: suspend (String) -> String?,
+    follow: (String) -> Unit,
+    open: (String) -> Unit,
+) {
+    val feed = p.feedUrl
+    sheets.show(p.title) { dismiss ->
+        ChartPreview(
+            p,
+            subscribed = feed != null && feed in subscribed,
+            describe = describe,
+            onFollow = {
+                dismiss()
+                feed?.let(follow)
+            },
+            onOpen = {
+                dismiss()
+                feed?.let { open(StableIds.podcastId(it)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -220,6 +294,9 @@ internal fun DiscoverContent(
     onAddAudiobook: () -> Unit = {},
     focusSearch: Boolean = false,
     onSearchFocused: () -> Unit = {},
+    onStore: (ChartStore) -> Unit = {},
+    onOpenChart: (ChartPodcast) -> Unit = {},
+    onOpenCategory: (PodcastGenre) -> Unit = {},
 ) {
     val c = PodstashTheme.colors
     // the library's search button lands here with the field active (design/FLOWS.md §6.7)
@@ -282,7 +359,35 @@ internal fun DiscoverContent(
             MenuRow(PsIcon.Book, bookProgress ?: "Add audiobook", { if (bookProgress == null) onAddAudiobook() }, chevron = true)
         }
         searchResults(state, onSubscribe, onOpenPodcast)
+        if (state.query.isBlank()) browse(state.charts, onStore, onOpenChart, onOpenCategory)
     }
+}
+
+/** Discover without a search: Trending (with the US | DE switch) and Categories (prototype `discover()`). */
+private fun androidx.compose.foundation.lazy.LazyListScope.browse(
+    charts: ChartsState,
+    onStore: (ChartStore) -> Unit,
+    onOpenChart: (ChartPodcast) -> Unit,
+    onOpenCategory: (PodcastGenre) -> Unit,
+) {
+    item(key = "trending-head") {
+        Row(
+            Modifier.fillMaxWidth().padding(end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) { SectionTitle("Trending") }
+            StoreSwitch(charts.store, onStore, Modifier.padding(top = 8.dp))
+        }
+    }
+    item(key = "trending") {
+        when {
+            charts.podcasts != null -> TrendingRow(charts.podcasts, onOpenChart)
+            charts.error != null -> StatusText(charts.error)
+            else -> StatusText("Loading…")
+        }
+    }
+    item(key = "categories-head") { SectionTitle("Categories", Modifier.padding(top = 8.dp)) }
+    item(key = "categories") { CategoryChips(onOpenCategory) }
 }
 
 /** Search part of Discover: a pasted feed URL, matches in your library, then the iTunes results. */
@@ -341,10 +446,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchResults(
 }
 
 @Composable
-private fun StatusText(text: String) = PsText(text, color = PodstashTheme.colors.textSecondary, modifier = Modifier.padding(16.dp))
+internal fun StatusText(text: String) = PsText(text, color = PodstashTheme.colors.textSecondary, modifier = Modifier.padding(16.dp))
 
 @Composable
-private fun ResultRow(
+internal fun ResultRow(
     r: SearchResult,
     subscribed: Boolean,
     pending: Boolean,

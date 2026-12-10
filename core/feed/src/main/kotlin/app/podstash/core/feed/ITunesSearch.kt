@@ -21,7 +21,7 @@ data class SearchResult(
     val genre: String?,
 )
 
-/** iTunes Search API (free, no key): search only, no recommendations (ARCHITECTURE.md §3). */
+/** iTunes Search API (free, no key) for Discover's search; the charts live in [ApplePodcastCharts] (ARCHITECTURE.md §3). */
 @Singleton
 class ITunesSearch
     internal constructor(

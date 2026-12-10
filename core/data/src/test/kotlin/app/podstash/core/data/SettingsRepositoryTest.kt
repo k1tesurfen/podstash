@@ -46,6 +46,7 @@ class SettingsRepositoryTest {
                     libraryLayout = LibraryLayout.LARGE,
                     keepScreenAwake = true,
                     audiobookPlayback = it.audiobookPlayback.copy(speed = 1.2f, skipBackSec = 30),
+                    chartStore = app.podstash.core.model.ChartStore.DE,
                 )
             }
             firstScope.cancel()
@@ -59,6 +60,7 @@ class SettingsRepositoryTest {
             assertThat(s.queueLimitAction).isEqualTo(QueueLimitAction.ONLY_TOP)
             assertThat(s.libraryLayout).isEqualTo(LibraryLayout.LARGE)
             assertThat(s.keepScreenAwake).isTrue()
+            assertThat(s.chartStore).isEqualTo(app.podstash.core.model.ChartStore.DE)
             assertThat(s.autoplay).isTrue()
             assertThat(s.audiobookPlayback.speed).isEqualTo(1.2f)
             assertThat(s.audiobookPlayback.skipBackSec).isEqualTo(30)

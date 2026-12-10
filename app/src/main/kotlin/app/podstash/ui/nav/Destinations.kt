@@ -45,6 +45,14 @@ sealed interface Destination : NavKey {
     override val tab = Tab.LIBRARY
 }
 
+/** Discover → category chip: that category's chart. */
+@Serializable data class CategoryDest(
+    val genreId: Int,
+    val name: String,
+) : Destination {
+    override val tab = Tab.DISCOVER
+}
+
 /** Episode details page; [tab] keeps the bottom-nav highlight of the screen it was opened from. */
 @Serializable data class EpisodeDest(
     val episodeId: String,

@@ -127,6 +127,16 @@ abstract class ScreenScreenshotBase(
             ).let { it.copy(sections = listOf(app.podstash.core.model.EpisodeOrder.Section(null, it.visible))) }
         }
 
+    /** Trending / category chart built from the fixture podcasts (no artwork URLs: tinted placeholders). */
+    protected val chartsFixture: app.podstash.ui.discover.ChartsState
+        get() =
+            app.podstash.ui.discover.ChartsState(
+                podcasts =
+                    f.podcasts.mapIndexed { i, p ->
+                        app.podstash.core.feed.ChartPodcast((1000 + i).toString(), p.title, p.author, null, p.category, p.feedUrl)
+                    },
+            )
+
     @Composable
     protected fun Chrome(
         tab: Tab,
@@ -407,6 +417,25 @@ abstract class MoreScreensScreenshotTest(
             )
         }
 
+    @Test fun discoverBrowse() =
+        snap("screen_discover_browse", Tab.DISCOVER) {
+            DiscoverContent(DiscoverState(charts = chartsFixture), "", {}, null, {}, {}, {})
+        }
+
+    @Test fun category() =
+        snap("screen_category", Tab.DISCOVER) {
+            app.podstash.ui.discover.CategoryContent(
+                "History",
+                app.podstash.ui.discover.CategoryState(
+                    podcasts = chartsFixture.podcasts,
+                    subscribed = setOfNotNull(chartsFixture.podcasts!![1].feedUrl),
+                ),
+                {},
+                {},
+                {},
+            )
+        }
+
     @Test fun discover() =
         snap("screen_discover", Tab.DISCOVER) {
             DiscoverContent(
@@ -464,7 +493,8 @@ abstract class MoreScreensScreenshotTest(
 
     @Test fun discoverAddingAudiobook() =
         snap("screen_discover_adding", Tab.DISCOVER) {
-            DiscoverContent(DiscoverState(), "", {}, null, {}, {}, {}, bookProgress = "Adding 2 of 3 · Storm over Saltmarsh · 40 %")
+            DiscoverContent(DiscoverState(charts = chartsFixture), "", {
+            }, null, {}, {}, {}, bookProgress = "Adding 2 of 3 · Storm over Saltmarsh · 40 %")
         }
 
     @Test fun downloads() =

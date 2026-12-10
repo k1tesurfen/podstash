@@ -18,6 +18,14 @@ enum class TrimSilence { OFF, MILD, MEDIUM, MAX }
 /** What auto-queue does when Up Next is at its limit (Settings → Auto add to Up Next). */
 enum class QueueLimitAction { STOP, ONLY_TOP }
 
+/** Which Apple store Discover's Trending and Categories come from (design/FLOWS.md §6.1). [code] is the store in URLs. */
+enum class ChartStore(
+    val code: String,
+) {
+    US("us"),
+    DE("de"),
+}
+
 enum class LibrarySort { MANUAL, NAME, LATEST_EPISODE }
 
 /** Library grid size. There is deliberately no list layout (design round 2). */

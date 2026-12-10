@@ -126,6 +126,8 @@ data class GlobalSettings(
     val librarySort: LibrarySort = LibrarySort.MANUAL,
     val libraryLayout: LibraryLayout = LibraryLayout.SMALL,
     val showUnplayedBadges: Boolean = true,
+    // Discover: the architect listens mostly to US podcasts, so the US charts come first
+    val chartStore: ChartStore = ChartStore.US,
     // Settings → Appearance
     val appearance: Appearance = Appearance(),
     val refreshIntervalMinutes: Int = 60,
