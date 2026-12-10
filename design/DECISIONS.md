@@ -27,7 +27,7 @@ With only the Episodes tab left, the podcast page's tab row was replaced by a pl
 | `media.play` | Move play/pause into the bottom row to give the title more room | **Not possible:** Android draws the media card itself; apps choose *which* actions appear, not their layout. Play/pause always takes the big slot. Removing star/speed/cast already frees the bottom row |
 | `profile.banner` | Wants a yearly review ("Playback 2026") generator | Added to ARCHITECTURE as a planned feature. Listening events are logged from day one so it can be generated later |
 | `profile.row.stats` | Statistics are very important | Stats screen redesigned (hero total, heatmap with month/weekday labels, "time saved by" cards, total). Event-level logging added to the data model |
-| `profile.row.files` | Better local files: add files, sort into folders, folders appear as coloured letter tiles in the library | Recorded as a future feature; details to be discussed during implementation |
+| `profile.row.files` | Better local files: add files, sort into folders, folders appear as coloured letter tiles in the library | Recorded as a future feature. **Dropped 2026-12-10:** the audiobook feature covers it (architect). Music from the home NAS in its own tab is an idea for v3+ |
 
 ### Behaviour decisions (from notes)
 - Unsubscribing deletes all downloaded files of that podcast and forgets the feed.

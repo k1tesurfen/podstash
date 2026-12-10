@@ -233,7 +233,8 @@ Every mutable row carries `updatedAt` so a future sync (watch / home-lab server)
 | **Phone ↔ watch sync** (likely via the home-lab server on the Tailnet) | Stable episode IDs, `updatedAt` on every mutable row |
 | **Optional "keep only newest unplayed" rule for news podcasts** | Auto-queue rules live in one place in `:core:model` |
 | **Yearly review ("Playback"-style)** | `ListeningSession` event log from day one |
-| **Audiobooks (local files)** | Done (schema v3), see `design/AUDIOBOOKS.md` and §9 |
+| **Audiobooks (local files)** | Done (schema v3), see `design/AUDIOBOOKS.md` and §9. They replace the planned *Files* feature (2026-12-10) |
+| **Music from the home NAS** (own tab, streamed or downloaded) | Idea for v3 or later, nothing prepared yet |
 
 ## 9. Implementation notes (deviations and pinned choices)
 
@@ -277,3 +278,5 @@ Decisions made while implementing, with the reason. Versions live in `gradle/lib
 | 2026-12-06 | After a book's last chapter only Up Next continues: no same-podcast autoplay for books. The next chapter plays even if it was played before | Autoplay would pick a skipped chapter out of order; "a book always continues with its next chapter" |
 | 2026-12-06 | Library: drag & drop reorders within a section (podcasts / audiobooks); *Latest* sorts books by when they were added; *Name* uses natural order | Books have no release dates. The grid drag now works on item keys, which also fixed an off-by-one with the top bar |
 | 2026-12-06 | Stats: imported totals count as podcasts; Profile's *Podcasts* number excludes books | Pocket Casts history has no audiobooks |
+| 2026-12-10 | Schema v4 (Room auto-migration, tested with v3 data): `podcast.episodeSort` (default `NEWEST`), `podcast.episodeGroup` (default `NONE`) | Podcast page ⋮ menu remembers sort and grouping per podcast (design/FLOWS.md §10). Sorting/grouping is pure (`EpisodeOrder` in `:core:model`) |
+| 2026-12-10 | Screenshot tests are split into two classes per theme (`…ScreensTest`, `…MoreScreensTest`) | Robolectric's native renderer returned an empty frame for one screen depending on which test ran first in the JVM; JUnit's order is hash-based and the Robolectric runner ignores `@FixMethodOrder` |

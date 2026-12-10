@@ -38,6 +38,7 @@ Unfollow, Delete all downloads and Clear Up Next open a small sheet with the con
 | Pull down on the library | refresh all feeds (accent ring) |
 | Long-press a library tile (sort = Drag & drop) | lift and reorder the grid |
 | Long-press an episode row | multi-select |
+| Long-press an Up Next row | Remove from Up Next / Move to top / Move to bottom |
 | Drag the ≡ handle in Up Next | reorder |
 | Swipe the full player down | collapse it |
 | Drag a sheet down / tap the scrim / Back | dismiss the sheet |
@@ -46,13 +47,13 @@ Unfollow, Delete all downloads and Clear Up Next open a small sheet with the con
 
 ## 6. Deviations from the prototype ❓
 1. **Discover:** only search, *Import OPML* and pasting a feed URL. Trending, Featured and Categories are left out: ARCHITECTURE §3 says "search only, no recommendations", and the iTunes API has no free charts for them.
-2. **Profile:** no gift, inbox, avatar, e-mail or *Account* button (podstash has no account). The page is a "Profile" title, the three numbers (Podcasts, Days listened, Days saved) and the rows Stats, Downloads, Settings. *Files* is hidden until local files exist (v2). The yearly-review banner appears once the review exists (v1.x).
-3. **Podcast page:** no star rating (no free source for ratings). The ⋮ menu next to episode search is left out (it had no defined content).
+2. **Profile:** no gift, inbox, avatar, e-mail or *Account* button (podstash has no account). The page is a "Profile" title, the three numbers (Podcasts, Days listened, Days saved) and the rows Stats, Downloads, Settings. No *Files* row: audiobooks cover local files (decided 2026-12-10). The yearly-review banner appears once the review exists (v1.x).
+3. **Podcast page:** no star rating (no free source for ratings). The ⋮ menu next to episode search is modelled on Pocket Casts, see §10.
 4. **Multi-select bar:** *Archive* is left out because it would be identical to *Mark as played* (round 2: no archive state). The ⋮ offers *Select all* and *Mark as unplayed*.
 5. **Tapping an episode row** opens a sheet with its show notes and: Play · Play next · Add to end of Up Next · Mark as played/unplayed · Mark this and all older as played · Download/Remove download. The prototype only had the play button.
 6. **Profile → Downloads** lists downloaded episodes (prototype row had no screen).
 7. **Library search button** jumps to the Discover tab.
-8. **Removing a single episode from Up Next:** today only by playing it, marking it played, or clearing the queue (round 2 rejected swipe). Proposal: long-press a queue row → *Remove from Up Next* / *Move to top*.
+8. **Removing a single episode from Up Next:** long-press a queue row → *Remove from Up Next* (stays unplayed and downloaded) · *Move to top* · *Move to bottom* (the first/last row hides the move that does nothing). Round 2 rejected swipe; agreed 2026-12-10.
 9. **Lock screen skip-forward icon:** Media3 only ships numbered icons for 5/10/15/30 s; 45 s shows a plain skip-forward arrow.
 10. **Speed** shows the phone's decimal separator ("1,1x" on a German phone, as in the prototype).
 
@@ -81,3 +82,14 @@ global effects; turning it off drops the podcast's own effects. Same data as the
 - ❓ **Button before starting a book** says *Play · Chapter 01* (Continue once started); for a finished book the button is hidden and the progress line says "Finished · 13 chapters".
 - ❓ **Chapter titles** without a `podstash.json` come from the title tag (e.g. "Twig im Dunkelwald - 01"), as specified; a `chapters` list in `podstash.json` gives "Kapitel 01".
 - ❓ **Latest** sort orders books by when they were added (books have no release date).
+
+## 10. Podcast page ⋮ menu (agreed 2026-12-10, modelled on Pocket Casts)
+The ⋮ next to *Search episodes* opens a sheet:
+- **Refresh episode list:** refreshes this podcast only; toast "3 new episodes" / "No new episodes" / "Refresh failed: …".
+- **Sort episodes** · current value: Newest to oldest (default) · Oldest to newest · Title (A–Z) · Title (Z–A) · Shortest to longest · Longest to shortest. Titles sort naturally ("Episode 2" before "Episode 10"); episodes without a known length go last.
+- **Group episodes** · current value: None · Downloaded (sections *Downloaded* / *Not downloaded*) · Unplayed (*Unplayed* / *Played*). Each section header shows its count; empty sections are left out. No *Season* or *Starred* (architect: not needed).
+- **Download all:** every unplayed episode that isn't downloaded yet. Asks first with the count and size ("About 38.2 GB", "At least …" when some sizes are unknown). Use case: download a new podcast's whole back catalogue so its ads are fixed in the files.
+- **Mark all as played** (Pocket Casts' *Archive all*; podstash has no archive state): asks first, red confirm.
+
+Sort and group are remembered per podcast (schema v4) and travel in the OPML export as `podstash:episodeSort` / `podstash:episodeGroup` (only when not the default). Search and *Show/Hide played* apply before sorting. Books keep their chapter order and have no ⋮ menu.
+
