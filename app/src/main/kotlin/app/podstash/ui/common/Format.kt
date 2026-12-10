@@ -40,11 +40,11 @@ object Format {
         zone: ZoneId = ZoneId.systemDefault(),
     ): String = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK).format(instant.atZone(zone)).uppercase(Locale.UK)
 
-    /** "1,1x" with the device's decimal separator, as in the effects sheet. */
-    fun speed(speed: Float): String = String.format(Locale.getDefault(), "%.1fx", speed)
+    /** "1.1x", always with a dot (architect 2026-12-10, design/FLOWS.md §6). */
+    fun speed(speed: Float): String = String.format(Locale.ROOT, "%.1fx", speed)
 
     /** "1.1×" for summaries. */
-    fun speedShort(speed: Float): String = String.format(Locale.getDefault(), "%.1f×", speed)
+    fun speedShort(speed: Float): String = String.format(Locale.ROOT, "%.1f×", speed)
 
     /** Stats hero: "290 days 5 hours", "3 hours 12 minutes", "12 minutes". */
     fun longDuration(ms: Long): String {
