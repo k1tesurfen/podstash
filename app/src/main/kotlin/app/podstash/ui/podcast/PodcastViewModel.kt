@@ -181,6 +181,15 @@ class PodcastViewModel
                 onDone(ids.size)
             }
 
+        /** Finished book → Listen again: every chapter unplayed (positions back to 0), then chapter 1 plays. */
+        fun listenAgain(play: (String) -> Unit) =
+            viewModelScope.launch {
+                val chapters = Audiobook.ordered(state.value.episodes)
+                val first = chapters.firstOrNull() ?: return@launch
+                episodes.markUnplayed(chapters.map { it.id })
+                play(first.id)
+            }
+
         fun markThisAndOlder(id: String) = viewModelScope.launch { episodes.markThisAndOlderPlayed(id) }
 
         fun markPlayed(id: String) = viewModelScope.launch { episodes.markPlayed(listOf(id)) }

@@ -205,13 +205,19 @@ abstract class ScreenScreenshotTest(
     }
 
     @Test fun audiobook() =
-        snap("screen_audiobook", Tab.LIBRARY) { app.podstash.ui.podcast.AudiobookContent(bookState(3, 640_000), {}, {}, {}, {}) }
+        snap("screen_audiobook", Tab.LIBRARY) {
+            app.podstash.ui.podcast.AudiobookContent(bookState(3, 640_000), {}, {}, {}, onOpenChapter = {})
+        }
 
     @Test fun audiobookNotStarted() =
-        snap("screen_audiobook_new", Tab.LIBRARY) { app.podstash.ui.podcast.AudiobookContent(bookState(0), {}, {}, {}, {}) }
+        snap("screen_audiobook_new", Tab.LIBRARY) {
+            app.podstash.ui.podcast.AudiobookContent(bookState(0), {}, {}, {}, onOpenChapter = {})
+        }
 
     @Test fun audiobookFinished() =
-        snap("screen_audiobook_finished", Tab.LIBRARY) { app.podstash.ui.podcast.AudiobookContent(bookState(13), {}, {}, {}, {}) }
+        snap("screen_audiobook_finished", Tab.LIBRARY) {
+            app.podstash.ui.podcast.AudiobookContent(bookState(13), {}, {}, {}, onOpenChapter = {})
+        }
 
     @Test fun audiobookSettings() =
         snap("screen_audiobook_settings") {

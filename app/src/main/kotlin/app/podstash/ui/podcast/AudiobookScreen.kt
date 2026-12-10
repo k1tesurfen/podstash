@@ -66,6 +66,7 @@ fun AudiobookContent(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onPlay: (String) -> Unit,
+    onListenAgain: () -> Unit = {},
     onOpenChapter: (Episode) -> Unit,
 ) {
     val p = state.podcast ?: return
@@ -76,7 +77,7 @@ fun AudiobookContent(
             item(key = "hero") {
                 Box(Modifier.fillMaxWidth()) {
                     HeroGlow(hue)
-                    BookHero(p, hue, state.book, state.continueChapter, onBack, onOpenSettings, onPlay)
+                    BookHero(p, hue, state.book, state.continueChapter, onBack, onOpenSettings, onPlay, onListenAgain)
                 }
             }
             item(key = "description") { Description(p, expanded) { expanded = !expanded } }
@@ -100,6 +101,7 @@ private fun BookHero(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onPlay: (String) -> Unit,
+    onListenAgain: () -> Unit,
 ) {
     val c = PodstashTheme.colors
     Column(
@@ -146,6 +148,9 @@ private fun BookHero(
         if (next != null) {
             val label = if (book?.started == true) "Continue" else "Play"
             ContinueButton("$label · ${next.title}", Modifier.padding(top = 16.dp)) { onPlay(next.id) }
+        } else if (book?.finished == true) {
+            // design/FLOWS.md §9: back to the start, every chapter unplayed again
+            ContinueButton("Listen again", Modifier.padding(top = 16.dp), onClick = onListenAgain)
         }
         Spacer(Modifier.height(16.dp))
     }

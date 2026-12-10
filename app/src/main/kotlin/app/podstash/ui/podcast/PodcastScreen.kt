@@ -89,7 +89,7 @@ fun PodcastScreen(
     val toast = LocalToaster.current
     val sheets = LocalSheetHost.current
     if (state.podcast?.isAudiobook == true) {
-        AudiobookContent(state, onBack, onOpenSettings, onPlay) { e ->
+        AudiobookContent(state, onBack, onOpenSettings, onPlay, onListenAgain = { vm.listenAgain(onPlay) }) { e ->
             sheets.show(e.title) { dismiss -> ChapterSheet(e, vm, onPlay, dismiss) }
         }
         return
