@@ -71,6 +71,7 @@ import app.podstash.ui.nav.PodcastEffectsDest
 import app.podstash.ui.nav.PodcastSettingsDest
 import app.podstash.ui.nav.ProfileDest
 import app.podstash.ui.nav.SettingsDest
+import app.podstash.ui.nav.SettingsPage
 import app.podstash.ui.nav.SettingsPageDest
 import app.podstash.ui.nav.StatsDest
 import app.podstash.ui.nav.Tab
@@ -219,7 +220,12 @@ fun PodstashApp(vm: AppViewModel = hiltViewModel()) {
                             }
                             entry<StatsDest> { StatsScreen(onBack = { backStack.removeAt(backStack.lastIndex) }) }
                             entry<DownloadsDest> {
-                                DownloadsScreen(onBack = { backStack.removeAt(backStack.lastIndex) }, onPlay = { vm.play(it) })
+                                DownloadsScreen(
+                                    onBack = { backStack.removeAt(backStack.lastIndex) },
+                                    onPlay = { vm.play(it) },
+                                    onOpenEpisode = { navigate(EpisodeDest(it, Tab.PROFILE)) },
+                                    onAutoDownloadSettings = { navigate(SettingsPageDest(SettingsPage.AUTO_DOWNLOAD)) },
+                                )
                             }
                             entry<SettingsDest> {
                                 SettingsScreen(onBack = {

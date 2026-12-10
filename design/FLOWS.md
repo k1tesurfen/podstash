@@ -51,8 +51,8 @@ Unfollow, Delete all downloads and Clear Up Next open a small sheet with the con
 3. **Podcast page:** no star rating (no free source for ratings). The ⋮ menu next to episode search is modelled on Pocket Casts, see §10.
 4. **Multi-select bar:** Download · Mark as played · Play next · Add to end of Up Next · ⋮ (*Select all*, *Mark as unplayed*, *Remove download*). *Archive* is left out because it would be identical to *Mark as played* (round 2: no archive state). Long-pressing a row while selecting adds everything above or below it, including it (Pocket Casts, agreed 2026-12-10). Several episodes go to Up Next oldest first.
 5. **Tapping an episode row** opens the episode page (§11). The prototype only had the play button.
-6. **Profile → Downloads** lists downloaded episodes (prototype row had no screen). **Decided 2026-12-10: make it like Pocket Casts** (to build): same rows as the podcast page (date, Up Next/download icons, length, play button), tap opens the episode page, long-press starts multi-select (Remove download, Mark as played, Play next, …), ⋮ → *Auto download settings*.
-7. **Library search button** jumps to the Discover tab. **Decided 2026-12-10: like Pocket Casts** (to build): it opens the search with the field focused; matching followed podcasts and audiobooks appear first and instantly (offline too), then the iTunes results (already marked ✓ followed / + new).
+6. **Profile → Downloads** lists downloaded episodes (prototype row had no screen). **Like Pocket Casts** (architect 2026-12-10): same rows as the podcast page (date, Up Next/download icons, length, play button), tap opens the episode page, long-press starts multi-select (Remove download, Mark as played, Play next, …), ⋮ → *Auto download settings*.
+7. **Library search button** jumps to the Discover tab. **Like Pocket Casts** (architect 2026-12-10): it opens the search with the field focused; matching followed podcasts and audiobooks appear first and instantly (offline too), then the iTunes results (already marked ✓ followed / + new).
 8. **Removing a single episode from Up Next:** long-press a queue row → *Remove from Up Next* (stays unplayed and downloaded) · *Move to top* · *Move to bottom* (the first/last row hides the move that does nothing). Round 2 rejected swipe; agreed 2026-12-10.
 9. **Lock screen skip icons:** plain skip back/forward arrows without seconds (architect's decision, commit ecc52b7; confirmed 2026-12-10). The seconds only appear on the in-app buttons.
 10. **Speed** always uses a dot ("1.1x"), whatever the phone language (architect, 2026-12-10; the prototype showed "1,1x").
@@ -79,7 +79,7 @@ global effects; turning it off drops the podcast's own effects. Same data as the
 - **Settings → Audiobooks:** speed, trim silence, volume boost, skip back, skip forward for all books (start: 1.0×, off, off, 15 s, 30 s).
 - **Storage & data use** shows "Audiobooks · 2 books · 340 MB"; *Delete all downloads* doesn't touch books.
 - **Stats:** "of which 31 hours audiobooks" under the total; books count in every number and the heatmap.
-- **Book page button:** *Play · Chapter 01* before starting, *Continue* once started. A finished book shows "Finished · 13 chapters" and a **Listen again** button (to build, architect 2026-12-10): it marks every chapter unplayed (back to the start) and plays chapter 1; stats keep the first listen.
+- **Book page button:** *Play · Chapter 01* before starting, *Continue* once started. A finished book shows "Finished · 13 chapters" and a **Listen again** button (architect 2026-12-10): it marks every chapter unplayed (back to the start) and plays chapter 1; stats keep the first listen.
 - **Chapter titles** without a `podstash.json` come from the title tag (e.g. "Twig im Dunkelwald - 01"), as specified; a `chapters` list in `podstash.json` gives "Kapitel 01". (Confirmed 2026-12-10.)
 - **Latest** sort orders books by when they were added (books have no release date). (Confirmed 2026-12-10.)
 

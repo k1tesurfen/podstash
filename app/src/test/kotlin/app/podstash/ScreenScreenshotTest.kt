@@ -467,7 +467,17 @@ abstract class MoreScreensScreenshotTest(
             DiscoverContent(DiscoverState(), "", {}, null, {}, {}, {}, bookProgress = "Adding 2 of 3 · Storm over Saltmarsh · 40 %")
         }
 
-    @Test fun downloads() = snap("screen_downloads", Tab.PROFILE) { DownloadsContent(f.queue, {}, {}) }
+    @Test fun downloads() =
+        snap("screen_downloads", Tab.PROFILE) {
+            DownloadsContent(app.podstash.ui.profile.DownloadsState(f.queue, queued = setOf(f.queue[0].episode.id)), {
+            }, {}, NoDownloadsActions)
+        }
+
+    @Test fun downloadsSelecting() =
+        snap("screen_downloads_select", Tab.PROFILE) {
+            val ids = f.queue.take(3).map { it.episode.id }.toSet()
+            DownloadsContent(app.podstash.ui.profile.DownloadsState(f.queue, selection = ids), {}, {}, NoDownloadsActions)
+        }
 
     // ---- settings
 
@@ -578,4 +588,24 @@ private object NoEpisodeActions : app.podstash.ui.podcast.EpisodeActions {
     override fun played() = Unit
 
     override fun thisAndOlder() = Unit
+}
+
+private object NoDownloadsActions : app.podstash.ui.profile.DownloadsActions {
+    override fun open(id: String) = Unit
+
+    override fun longPress(id: String) = Unit
+
+    override fun exitSelection() = Unit
+
+    override fun removeDownloads() = Unit
+
+    override fun markPlayed() = Unit
+
+    override fun playNext() = Unit
+
+    override fun addToEnd() = Unit
+
+    override fun selectionMenu() = Unit
+
+    override fun menu() = Unit
 }

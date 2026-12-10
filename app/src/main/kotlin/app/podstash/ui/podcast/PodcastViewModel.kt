@@ -16,6 +16,7 @@ import app.podstash.core.model.EpisodeOrder
 import app.podstash.core.model.EpisodeSort
 import app.podstash.core.model.Podcast
 import app.podstash.core.playback.PlaybackEngine
+import app.podstash.ui.common.selectRange
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -131,19 +132,14 @@ class PodcastViewModel
         fun selectAll() = ui.update { it.copy(selection = state.value.visible.map { e -> e.id }.toSet()) }
 
         /** Long-press while selecting: adds every visible episode above (or below) [id], including it. */
-        fun selectAbove(id: String) = selectRange(id, above = true)
+        fun selectAbove(id: String) = addRange(id, above = true)
 
-        fun selectBelow(id: String) = selectRange(id, above = false)
+        fun selectBelow(id: String) = addRange(id, above = false)
 
-        private fun selectRange(
+        private fun addRange(
             id: String,
             above: Boolean,
-        ) = ui.update {
-            val ids = state.value.visible.map { e -> e.id }
-            val i = ids.indexOf(id)
-            if (i < 0) return@update it
-            it.copy(selection = it.selection + (if (above) ids.subList(0, i + 1) else ids.subList(i, ids.size)))
-        }
+        ) = ui.update { it.copy(selection = selectRange(state.value.visible.map { e -> e.id }, it.selection, id, above)) }
 
         fun clearSelection() = ui.update { it.copy(selection = emptySet()) }
 

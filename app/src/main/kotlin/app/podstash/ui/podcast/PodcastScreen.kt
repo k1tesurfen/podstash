@@ -74,6 +74,7 @@ import app.podstash.ui.common.Format
 import app.podstash.ui.common.LocalChromePadding
 import app.podstash.ui.common.LocalSheetHost
 import app.podstash.ui.common.LocalToaster
+import app.podstash.ui.common.RangeSelectMenu
 
 /** Podcast page with hero, details, episode list and multi-select (prototype `podcast()`). */
 @Composable
@@ -147,18 +148,7 @@ fun PodcastScreen(
 
                 override fun selectRange(id: String) =
                     sheets.show(null) { dismiss ->
-                        MenuRow(PsIcon.ChevronUp, "Select all above", {
-                            vm.selectAbove(id)
-                            dismiss()
-                        }, compact = true)
-                        MenuRow(PsIcon.CheckCircle, "Select all", {
-                            vm.selectAll()
-                            dismiss()
-                        }, compact = true)
-                        MenuRow(PsIcon.ChevronDown, "Select all below", {
-                            vm.selectBelow(id)
-                            dismiss()
-                        }, compact = true)
+                        RangeSelectMenu({ vm.selectAbove(id) }, vm::selectAll, { vm.selectBelow(id) }, dismiss)
                     }
 
                 override fun subscribedTapped() = toast("Unfollow lives on the podcast settings page")
@@ -517,6 +507,8 @@ fun EpisodeRow(
     onPlay: () -> Unit,
     playing: Boolean = false,
     queued: Boolean = false,
+    /** Optional cover in front of the text (Profile → Downloads mixes podcasts). */
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val c = PodstashTheme.colors
     Row(
@@ -530,6 +522,7 @@ fun EpisodeRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (selecting) Checkbox(selected)
+        leading?.invoke()
         Column(Modifier.weight(1f)) {
             PsText(Format.date(e.publishedAt), style = PodstashTheme.type.overline, color = c.textSecondary)
             PsText(
@@ -567,23 +560,12 @@ fun EpisodeRow(
 private fun SelectionBar(
     count: Int,
     actions: PodcastActions,
-) {
-    val c = PodstashTheme.colors
-    Row(
-        Modifier.fillMaxWidth().background(c.selectionBar).padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        ProvideContentColor(c.textOnAccent) {
-            IconButton(PsIcon.Back, "Exit selection", actions::exitSelection)
-            PsText(count.toString(), style = PodstashTheme.type.title, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            IconButton(PsIcon.Download, "Download", actions::selectionDownload)
-            IconButton(PsIcon.CheckCircle, "Mark as played", actions::selectionPlayed)
-            IconButton(PsIcon.ListPlus, "Play next", actions::selectionPlayNext)
-            IconButton(PsIcon.UpNext, "Add to end of Up Next", actions::selectionQueue)
-            IconButton(PsIcon.More, "More", actions::selectionMenu)
-        }
-    }
+) = app.podstash.ui.common.SelectionBar(count, actions::exitSelection) {
+    IconButton(PsIcon.Download, "Download", actions::selectionDownload)
+    IconButton(PsIcon.CheckCircle, "Mark as played", actions::selectionPlayed)
+    IconButton(PsIcon.ListPlus, "Play next", actions::selectionPlayNext)
+    IconButton(PsIcon.UpNext, "Add to end of Up Next", actions::selectionQueue)
+    IconButton(PsIcon.More, "More", actions::selectionMenu)
 }
 
 private fun EpisodeSort.label() =
