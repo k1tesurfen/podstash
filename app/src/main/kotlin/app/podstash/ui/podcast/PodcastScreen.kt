@@ -51,6 +51,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.podstash.core.designsystem.component.Artwork
 import app.podstash.core.designsystem.component.Checkbox
+import app.podstash.core.designsystem.component.DangerButton
 import app.podstash.core.designsystem.component.Icon
 import app.podstash.core.designsystem.component.IconButton
 import app.podstash.core.designsystem.component.MenuRow
@@ -66,6 +67,8 @@ import app.podstash.core.designsystem.theme.LocalArtHue
 import app.podstash.core.designsystem.theme.PodstashTheme
 import app.podstash.core.designsystem.theme.Radius
 import app.podstash.core.model.Episode
+import app.podstash.core.model.EpisodeGroup
+import app.podstash.core.model.EpisodeSort
 import app.podstash.core.model.Podcast
 import app.podstash.ui.common.Format
 import app.podstash.ui.common.LocalChromePadding
@@ -136,6 +139,84 @@ fun PodcastScreen(
                 override fun subscribedTapped() = toast("Unfollow lives on the podcast settings page")
 
                 override fun openEpisode(e: Episode) = sheets.show(e.title) { dismiss -> EpisodeSheet(e, vm, onPlay, dismiss) }
+
+                override fun episodeMenu() {
+                    val p = state.podcast ?: return
+                    sheets.show(null) { dismiss ->
+                        MenuRow(PsIcon.Refresh, "Refresh episode list", {
+                            dismiss()
+                            toast("Refreshing…")
+                            vm.refresh(toast)
+                        }, compact = true)
+                        MenuRow(PsIcon.Sort, "Sort episodes", {
+                            sheets.show("Sort episodes") { done ->
+                                EpisodeSort.entries.forEach { o ->
+                                    OptionRow(o.label(), o == p.episodeSort) {
+                                        vm.setSort(o)
+                                        done()
+                                    }
+                                }
+                            }
+                        }, count = p.episodeSort.label(), compact = true)
+                        MenuRow(PsIcon.Grid, "Group episodes", {
+                            sheets.show("Group episodes") { done ->
+                                EpisodeGroup.entries.forEach { o ->
+                                    OptionRow(o.label(), o == p.episodeGroup) {
+                                        vm.setGroup(o)
+                                        done()
+                                    }
+                                }
+                            }
+                        }, count = p.episodeGroup.label(), compact = true)
+                        MenuRow(PsIcon.Download, "Download all", {
+                            val todo = vm.downloadAllCandidates()
+                            if (todo.isEmpty()) {
+                                dismiss()
+                                toast("Every unplayed episode is already downloaded")
+                            } else {
+                                sheets.show("Download ${todo.size} ${if (todo.size == 1) "episode" else "episodes"}?") { done ->
+                                    val known = todo.filter { it.sizeBytes > 0 }
+                                    val size = known.sumOf { it.sizeBytes }
+                                    val sizeText =
+                                        when {
+                                            known.isEmpty() -> "Their size is unknown."
+                                            known.size < todo.size -> "At least ${Format.bytes(size)}."
+                                            else -> "About ${Format.bytes(size)}."
+                                        }
+                                    PsText(
+                                        "All unplayed episodes that aren't downloaded yet. $sizeText Played episodes are skipped.",
+                                        color = PodstashTheme.colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                    )
+                                    app.podstash.core.designsystem.component.OutlineButton("Download all", {
+                                        vm.downloadAll { toast("$it episodes queued for download") }
+                                        done()
+                                    }, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
+                                }
+                            }
+                        }, compact = true)
+                        MenuRow(PsIcon.CheckCircle, "Mark all as played", {
+                            val unplayed = state.episodes.count { !it.isPlayed }
+                            if (unplayed == 0) {
+                                dismiss()
+                                toast("Every episode is already played")
+                            } else {
+                                val what = if (unplayed == 1) "1 episode" else "$unplayed episodes"
+                                sheets.show("Mark all as played?") { done ->
+                                    PsText(
+                                        "Marks $what as played, removes them from Up Next and deletes their downloads.",
+                                        color = PodstashTheme.colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                    )
+                                    DangerButton("Mark all as played", {
+                                        vm.markAllPlayed { toast("$it marked played") }
+                                        done()
+                                    }, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
+                                }
+                            }
+                        }, compact = true)
+                    }
+                }
             },
     )
 }
@@ -164,6 +245,8 @@ interface PodcastActions {
     fun subscribedTapped()
 
     fun openEpisode(e: Episode)
+
+    fun episodeMenu()
 }
 
 @Composable
@@ -184,17 +267,22 @@ fun PodcastContent(
                     AnimatedVisibility(state.detailsExpanded) { Details(p, state.nextEpisodeHint) }
                 }
                 item(key = "episodes-head") { EpisodesHeader(state, actions) }
-                items(state.visible, key = { it.id }) { e ->
-                    EpisodeRow(
-                        e = e,
-                        selecting = state.selecting,
-                        selected = e.id in state.selection,
-                        playing = state.playing && e.id == state.playingId,
-                        queued = e.id in state.queued,
-                        onClick = { if (state.selecting) actions.toggleSelect(e.id) else actions.openEpisode(e) },
-                        onLongClick = { if (!state.selecting) actions.longPress(e.id) },
-                        onPlay = { onPlay(e.id) },
-                    )
+                state.sections.forEach { section ->
+                    section.title?.let { t ->
+                        item(key = "section-$t") { SectionTitle(t, trailing = section.episodes.size.toString()) }
+                    }
+                    items(section.episodes, key = { it.id }) { e ->
+                        EpisodeRow(
+                            e = e,
+                            selecting = state.selecting,
+                            selected = e.id in state.selection,
+                            playing = state.playing && e.id == state.playingId,
+                            queued = e.id in state.queued,
+                            onClick = { if (state.selecting) actions.toggleSelect(e.id) else actions.openEpisode(e) },
+                            onLongClick = { if (!state.selecting) actions.longPress(e.id) },
+                            onPlay = { onPlay(e.id) },
+                        )
+                    }
                 }
             }
             AnimatedVisibility(state.selecting, modifier = Modifier.align(Alignment.TopCenter)) {
@@ -366,6 +454,7 @@ private fun EpisodesHeader(
                     )
                 }
             }
+            IconButton(PsIcon.More, "Episode options", actions::episodeMenu, Modifier.padding(start = 4.dp))
         }
         Row(
             Modifier.padding(top = 12.dp).fillMaxWidth().topBorder(c.divider).bottomBorder(c.divider).padding(16.dp),
@@ -525,5 +614,39 @@ private fun EpisodeSheet(
             vm.download(e.id)
             dismiss()
         }, compact = true)
+    }
+}
+
+private fun EpisodeSort.label() =
+    when (this) {
+        EpisodeSort.NEWEST -> "Newest to oldest"
+        EpisodeSort.OLDEST -> "Oldest to newest"
+        EpisodeSort.TITLE_AZ -> "Title (A–Z)"
+        EpisodeSort.TITLE_ZA -> "Title (Z–A)"
+        EpisodeSort.SHORTEST -> "Shortest to longest"
+        EpisodeSort.LONGEST -> "Longest to shortest"
+    }
+
+private fun EpisodeGroup.label() =
+    when (this) {
+        EpisodeGroup.NONE -> "None"
+        EpisodeGroup.DOWNLOADED -> "Downloaded"
+        EpisodeGroup.UNPLAYED -> "Unplayed"
+    }
+
+/** One choice in a pick-one sheet: label, accent check on the current value. */
+@Composable
+private fun OptionRow(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val c = PodstashTheme.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).bottomBorder(c.divider).padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PsText(text, style = PodstashTheme.type.body.copy(fontSize = 18.sp, lineHeight = (18 * 1.4).sp), modifier = Modifier.weight(1f))
+        if (selected) Icon(PsIcon.Check, tint = c.accent)
     }
 }

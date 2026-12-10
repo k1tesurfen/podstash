@@ -71,14 +71,14 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [37], qualifiers = "w412dp-h892dp-xhdpi")
-abstract class ScreenScreenshotTest(
-    private val theme: ThemeMode,
+abstract class ScreenScreenshotBase(
+    protected val theme: ThemeMode,
 ) {
-    private val f = ScreenFixtures
-    private val settings = GlobalSettings()
-    private val settingsState = SettingsState(settings, f.library, downloadedCount = 34, downloadedBytes = 2_100_000_000)
+    protected val f = ScreenFixtures
+    protected val settings = GlobalSettings()
+    protected val settingsState = SettingsState(settings, f.library, downloadedCount = 34, downloadedBytes = 2_100_000_000)
 
-    private fun snap(
+    protected fun snap(
         name: String,
         tab: Tab? = null,
         content: @Composable () -> Unit,
@@ -102,8 +102,33 @@ abstract class ScreenScreenshotTest(
         }
     }
 
+    protected val podcastState: PodcastState
+        get() {
+            // first episode playing (in Up Next, progress ring), second started earlier and queued
+            val eps =
+                f.episodes().mapIndexed { i, e ->
+                    when (i) {
+                        0 -> e.copy(playState = app.podstash.core.model.PlayState.IN_PROGRESS, positionMs = e.durationMs / 3)
+                        1 -> e.copy(playState = app.podstash.core.model.PlayState.IN_PROGRESS, positionMs = e.durationMs * 3 / 4)
+                        else -> e
+                    }
+                }
+            return PodcastState(
+                f.podcasts[0],
+                eps,
+                eps.filter {
+                    !it.isPlayed
+                },
+                eps.count { it.isPlayed },
+                nextEpisodeHint = "Next episode Wednesday",
+                playingId = eps[0].id,
+                playing = true,
+                queued = setOf(eps[0].id, eps[1].id),
+            ).let { it.copy(sections = listOf(app.podstash.core.model.EpisodeOrder.Section(null, it.visible))) }
+        }
+
     @Composable
-    private fun Chrome(
+    protected fun Chrome(
         tab: Tab,
         modifier: Modifier,
     ) {
@@ -122,7 +147,12 @@ abstract class ScreenScreenshotTest(
             )
         }
     }
+}
 
+/** Podcasts tab and player. Split from [MoreScreensScreenshotTest] so each JVM renders fewer frames (see the Roborazzi plugin). */
+abstract class ScreenScreenshotTest(
+    theme: ThemeMode,
+) : ScreenScreenshotBase(theme) {
     // ---- Podcasts tab
 
     @Test fun library() =
@@ -207,31 +237,6 @@ abstract class ScreenScreenshotTest(
             }
         }
 
-    private val podcastState: PodcastState
-        get() {
-            // first episode playing (in Up Next, progress ring), second started earlier and queued
-            val eps =
-                f.episodes().mapIndexed { i, e ->
-                    when (i) {
-                        0 -> e.copy(playState = app.podstash.core.model.PlayState.IN_PROGRESS, positionMs = e.durationMs / 3)
-                        1 -> e.copy(playState = app.podstash.core.model.PlayState.IN_PROGRESS, positionMs = e.durationMs * 3 / 4)
-                        else -> e
-                    }
-                }
-            return PodcastState(
-                f.podcasts[0],
-                eps,
-                eps.filter {
-                    !it.isPlayed
-                },
-                eps.count { it.isPlayed },
-                nextEpisodeHint = "Next episode Wednesday",
-                playingId = eps[0].id,
-                playing = true,
-                queued = setOf(eps[0].id, eps[1].id),
-            )
-        }
-
     @Test fun podcast() = snap("screen_podcast", Tab.LIBRARY) { PodcastContent(podcastState, {}, {}, {}, NoPodcastActions) }
 
     @Test fun podcastPlaying() =
@@ -300,6 +305,39 @@ abstract class ScreenScreenshotTest(
                     SleepSheet(app.podstash.core.model.SleepTimer.Off, NoPlayerActions) {}
                 }
             }
+        }
+}
+
+/** Up Next, Discover, Profile and settings. */
+abstract class MoreScreensScreenshotTest(
+    theme: ThemeMode,
+) : ScreenScreenshotBase(theme) {
+    @Test fun podcastGrouped() =
+        snap("screen_podcast_grouped", Tab.LIBRARY) {
+            val s = podcastState
+            val all = s.episodes.mapIndexed { i, e -> if (i % 3 == 2) e.copy(playState = app.podstash.core.model.PlayState.PLAYED) else e }
+            val sections =
+                app.podstash.core.model.EpisodeOrder.arrange(
+                    all,
+                    app.podstash.core.model.EpisodeSort.OLDEST,
+                    app.podstash.core.model.EpisodeGroup.UNPLAYED,
+                )
+            PodcastContent(
+                s.copy(
+                    episodes = all,
+                    visible =
+                        sections.flatMap {
+                            it.episodes
+                        },
+                    sections = sections,
+                    showPlayed = true,
+                    detailsExpanded = false,
+                ),
+                {},
+                {},
+                {},
+                NoPodcastActions,
+            )
         }
 
     // ---- other tabs
@@ -430,6 +468,8 @@ private object NoPodcastActions : PodcastActions {
     override fun subscribedTapped() = Unit
 
     override fun openEpisode(e: Episode) = Unit
+
+    override fun episodeMenu() = Unit
 }
 
 private object NoPlayerActions : PlayerActions {
@@ -466,9 +506,15 @@ private object NoPlayerActions : PlayerActions {
     override fun boost(on: Boolean) = Unit
 }
 
-/** One class per theme: each runs in its own JVM (see the Roborazzi convention plugin). */
+/** One class per theme and half: each runs in its own JVM (see the Roborazzi convention plugin). */
 class DarkScreensTest : ScreenScreenshotTest(ThemeMode.DARK)
 
 class ExtraDarkScreensTest : ScreenScreenshotTest(ThemeMode.EXTRA_DARK)
 
 class LightScreensTest : ScreenScreenshotTest(ThemeMode.LIGHT)
+
+class DarkMoreScreensTest : MoreScreensScreenshotTest(ThemeMode.DARK)
+
+class ExtraDarkMoreScreensTest : MoreScreensScreenshotTest(ThemeMode.EXTRA_DARK)
+
+class LightMoreScreensTest : MoreScreensScreenshotTest(ThemeMode.LIGHT)

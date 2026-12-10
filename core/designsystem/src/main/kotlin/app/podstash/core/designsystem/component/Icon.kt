@@ -65,6 +65,9 @@ enum class PsIcon(
     List(R.drawable.ps_ic_list),
     Trash(R.drawable.ps_ic_trash),
     Book(R.drawable.ps_ic_book),
+    Sort(R.drawable.ps_ic_sort),
+    MoveTop(R.drawable.ps_ic_move_top),
+    MoveBottom(R.drawable.ps_ic_move_bottom),
 }
 
 @Composable

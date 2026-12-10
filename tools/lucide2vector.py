@@ -59,6 +59,9 @@ ICONS = {
     "list": ("list", False, 2),
     "trash": ("trash-2", False, 2),
     "book": ("book-open", False, 2),
+    "sort": ("arrow-down-up", False, 2),
+    "move_top": ("arrow-up-to-line", False, 2),
+    "move_bottom": ("arrow-down-to-line", False, 2),
 }
 
 

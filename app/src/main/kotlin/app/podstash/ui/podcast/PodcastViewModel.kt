@@ -6,9 +6,14 @@ import androidx.media3.common.util.UnstableApi
 import app.podstash.core.data.repository.EpisodeRepository
 import app.podstash.core.data.repository.PodcastRepository
 import app.podstash.core.data.repository.QueueRepository
+import app.podstash.core.data.sync.FeedSync
 import app.podstash.core.model.Audiobook
 import app.podstash.core.model.BookProgress
+import app.podstash.core.model.DownloadState
 import app.podstash.core.model.Episode
+import app.podstash.core.model.EpisodeGroup
+import app.podstash.core.model.EpisodeOrder
+import app.podstash.core.model.EpisodeSort
 import app.podstash.core.model.Podcast
 import app.podstash.core.playback.PlaybackEngine
 import dagger.assisted.Assisted
@@ -46,6 +51,8 @@ data class PodcastState(
     val playing: Boolean = false,
     /** Episodes in Up Next (row icon). */
     val queued: Set<String> = emptySet(),
+    /** [visible] sorted and grouped as chosen in the ⋮ menu. */
+    val sections: List<EpisodeOrder.Section> = emptyList(),
 ) {
     val selecting: Boolean get() = selection.isNotEmpty()
 }
@@ -56,10 +63,11 @@ class PodcastViewModel
     @AssistedInject
     constructor(
         @Assisted val podcastId: String,
-        podcasts: PodcastRepository,
+        private val podcasts: PodcastRepository,
         private val episodes: EpisodeRepository,
         private val queue: QueueRepository,
         private val engine: PlaybackEngine,
+        private val sync: FeedSync,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
@@ -80,10 +88,13 @@ class PodcastViewModel
                 // the episode in the player stays in the list (with its progress); it is only played once it's finished
                 val all = eps
                 val q = u.query.trim().lowercase()
+                val filtered = all.filter { (u.showPlayed || !it.isPlayed) && (q.isEmpty() || it.title.lowercase().contains(q)) }
+                val sections = EpisodeOrder.arrange(filtered, p?.episodeSort ?: EpisodeSort.NEWEST, p?.episodeGroup ?: EpisodeGroup.NONE)
                 u.copy(
                     podcast = p,
                     episodes = all,
-                    visible = all.filter { (u.showPlayed || !it.isPlayed) && (q.isEmpty() || it.title.lowercase().contains(q)) },
+                    visible = sections.flatMap { it.episodes },
+                    sections = sections,
                     playedCount = all.count { it.isPlayed },
                     nextEpisodeHint = if (p?.isAudiobook == true) null else nextEpisodeHint(eps),
                     chapters = if (p?.isAudiobook == true) Audiobook.ordered(eps) else emptyList(),
@@ -156,6 +167,45 @@ class PodcastViewModel
             id: String,
             top: Boolean,
         ) = viewModelScope.launch { if (top) queue.addToTop(listOf(id)) else queue.addToBottom(listOf(id)) }
+
+        /** ⋮ → Sort episodes: saved on the podcast, so it is remembered (and exported in the OPML). */
+        fun setSort(sort: EpisodeSort) = viewModelScope.launch { podcasts.update(podcastId) { it.copy(episodeSort = sort) } }
+
+        /** ⋮ → Group episodes. */
+        fun setGroup(group: EpisodeGroup) = viewModelScope.launch { podcasts.update(podcastId) { it.copy(episodeGroup = group) } }
+
+        /** ⋮ → Refresh episode list: this podcast only. [onDone] gets a short message for a toast. */
+        fun refresh(onDone: (String) -> Unit) =
+            viewModelScope.launch {
+                val r = sync.refresh(podcastId)
+                onDone(
+                    when {
+                        r.error != null -> "Refresh failed: ${r.error}"
+                        r.newEpisodes == 1 -> "1 new episode"
+                        r.newEpisodes > 1 -> "${r.newEpisodes} new episodes"
+                        else -> "No new episodes"
+                    },
+                )
+            }
+
+        /** What ⋮ → Download all would fetch: unplayed episodes that are not downloaded or on their way. */
+        fun downloadAllCandidates(): List<Episode> =
+            state.value.episodes.filter { !it.isPlayed && it.downloadState in setOf(DownloadState.NONE, DownloadState.FAILED) }
+
+        fun downloadAll(onDone: (Int) -> Unit) =
+            viewModelScope.launch {
+                val ids = downloadAllCandidates().sortedBy { it.publishedAt }.map { it.id }
+                episodes.requestDownload(ids)
+                onDone(ids.size)
+            }
+
+        /** ⋮ → Mark all as played (Pocket Casts' "Archive all"; podstash has no separate archive state). */
+        fun markAllPlayed(onDone: (Int) -> Unit) =
+            viewModelScope.launch {
+                val ids = state.value.episodes.filterNot { it.isPlayed }.map { it.id }
+                episodes.markPlayed(ids)
+                onDone(ids.size)
+            }
 
         fun download(id: String) = viewModelScope.launch { episodes.requestDownload(listOf(id)) }
 
