@@ -1,7 +1,9 @@
 package app.podstash.ui.upnext
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +41,7 @@ import app.podstash.core.designsystem.component.Artwork
 import app.podstash.core.designsystem.component.DangerButton
 import app.podstash.core.designsystem.component.Icon
 import app.podstash.core.designsystem.component.IconButton
+import app.podstash.core.designsystem.component.MenuRow
 import app.podstash.core.designsystem.component.PsIcon
 import app.podstash.core.designsystem.component.PsText
 import app.podstash.core.designsystem.component.SectionTitle
@@ -53,6 +56,7 @@ import app.podstash.ui.common.Format
 import app.podstash.ui.common.ListReorderState
 import app.podstash.ui.common.LocalChromePadding
 import app.podstash.ui.common.LocalSheetHost
+import app.podstash.ui.common.LocalToaster
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -70,6 +74,16 @@ class UpNextViewModel
         fun setOrder(ids: List<String>) = viewModelScope.launch { queue.setOrder(ids) }
 
         fun clear() = viewModelScope.launch { queue.clear() }
+
+        /** Long-press → Remove from Up Next: the episode stays unplayed and downloaded. */
+        fun remove(id: String) = viewModelScope.launch { queue.remove(listOf(id)) }
+
+        fun moveToTop(id: String) = viewModelScope.launch { queue.addToTop(listOf(id)) }
+
+        fun moveToBottom(id: String) =
+            viewModelScope.launch {
+                queue.setOrder(queue.ids().filterNot { it == id } + id)
+            }
     }
 
 /** Up Next (prototype `upnext()`): now playing card and the queue, reordered by dragging the handle. */
@@ -82,12 +96,36 @@ fun UpNextScreen(
 ) {
     val items by vm.items.collectAsStateWithLifecycle()
     val sheets = LocalSheetHost.current
+    val toast = LocalToaster.current
     UpNextContent(
         now = now,
         items = items,
         onOpenPlayer = onOpenPlayer,
         onPlay = onPlay,
         onReorder = vm::setOrder,
+        onLongPress = { item ->
+            val id = item.episode.id
+            val list = items.orEmpty()
+            sheets.show(item.episode.title) { dismiss ->
+                MenuRow(PsIcon.Close, "Remove from Up Next", {
+                    vm.remove(id)
+                    toast("Removed from Up Next")
+                    dismiss()
+                }, compact = true)
+                if (list.firstOrNull()?.episode?.id != id) {
+                    MenuRow(PsIcon.MoveTop, "Move to top", {
+                        vm.moveToTop(id)
+                        dismiss()
+                    }, compact = true)
+                }
+                if (list.lastOrNull()?.episode?.id != id) {
+                    MenuRow(PsIcon.MoveBottom, "Move to bottom", {
+                        vm.moveToBottom(id)
+                        dismiss()
+                    }, compact = true)
+                }
+            }
+        },
         onClear = {
             sheets.show("Clear Up Next?") { dismiss ->
                 PsText(
@@ -112,6 +150,7 @@ fun UpNextContent(
     onPlay: (String) -> Unit,
     onReorder: (List<String>) -> Unit,
     onClear: () -> Unit,
+    onLongPress: (EpisodeItem) -> Unit = {},
 ) {
     val c = PodstashTheme.colors
     val list = remember { mutableStateListOf<EpisodeItem>() }
@@ -197,6 +236,7 @@ fun UpNextContent(
             QueueRow(
                 item = item,
                 onClick = { onPlay(item.episode.id) },
+                onLongClick = { onLongPress(item) },
                 modifier =
                     Modifier
                         .zIndex(if (isDragged) 1f else 0f)
@@ -222,16 +262,21 @@ fun UpNextContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun QueueRow(
     item: EpisodeItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     handle: Modifier? = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = PodstashTheme.colors
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).bottomBorder(c.divider).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick,
+        ).bottomBorder(c.divider).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
