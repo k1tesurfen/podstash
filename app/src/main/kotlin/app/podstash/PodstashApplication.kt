@@ -7,8 +7,15 @@ import app.podstash.core.data.work.WorkScheduler
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.decode.DataSource
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.ImageResult
+import coil3.request.SuccessResult
 import coil3.request.crossfade
+import coil3.request.transitionFactory
+import coil3.transition.CrossfadeTransition
+import coil3.transition.Transition
+import coil3.transition.TransitionTarget
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,11 +45,29 @@ class PodstashApplication :
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components { add(OkHttpNetworkFetcherFactory(callFactory = { okHttp })) }
-            .crossfade(true)
+            .transitionFactory(NetworkOnlyCrossfade)
             .build()
 
     override fun onCreate() {
         super.onCreate()
         appScope.launch { workScheduler.schedulePeriodicRefresh() }
     }
+}
+
+/**
+ * Fade covers in only when they come from the network. From the disk cache (app start, returning from another app)
+ * they appear at once: a 200 ms fade there just looks like flicker (architect 2026-12-10).
+ */
+private object NetworkOnlyCrossfade : Transition.Factory {
+    private val fade = CrossfadeTransition.Factory()
+
+    override fun create(
+        target: TransitionTarget,
+        result: ImageResult,
+    ): Transition =
+        if (result is SuccessResult && result.dataSource == DataSource.NETWORK) {
+            fade.create(target, result)
+        } else {
+            Transition.Factory.NONE.create(target, result)
+        }
 }

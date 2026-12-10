@@ -66,28 +66,35 @@ fun LibraryContent(
     onRefresh: () -> Unit,
     onReorder: (List<String>) -> Unit,
 ) {
-    val podcasts = remember { mutableStateListOf<LibraryItem>() }
-    val books = remember { mutableStateListOf<LibraryItem>() }
+    // Drag & drop works on a local copy. Otherwise the grid draws straight from [state]: copying it in an effect lagged
+    // ~0.6 s behind on a cold start and showed "No podcasts yet" before the podcasts.
+    val dragPodcasts = remember { mutableStateListOf<LibraryItem>() }
+    val dragBooks = remember { mutableStateListOf<LibraryItem>() }
     var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(state.items, state.books) {
-        if (!dragging) {
-            podcasts.apply {
-                clear()
-                addAll(state.items)
-            }
-            books.apply {
-                clear()
-                addAll(state.books)
-            }
+    // stays true after a drop until the database sends the new order, so the tiles don't jump back meanwhile
+    var showCopy by remember { mutableStateOf(false) }
+    LaunchedEffect(state.items, state.books) { if (!dragging) showCopy = false }
+    val startDrag = {
+        dragPodcasts.apply {
+            clear()
+            addAll(state.items)
         }
+        dragBooks.apply {
+            clear()
+            addAll(state.books)
+        }
+        showCopy = true
+        dragging = true
     }
+    val podcasts = if (showCopy) dragPodcasts else state.items
+    val books = if (showCopy) dragBooks else state.books
     val grid = rememberLazyGridState()
     val reorder =
         remember(grid) {
             GridReorderState(
                 grid,
                 onMove = { from, to ->
-                    listOf(podcasts, books).forEach { list ->
+                    listOf(dragPodcasts, dragBooks).forEach { list ->
                         val i = list.indexOfFirst { it.podcast.id == from }
                         val j = list.indexOfFirst { it.podcast.id == to }
                         if (i >= 0 && j >= 0) list.add(j, list.removeAt(i))
@@ -95,8 +102,8 @@ fun LibraryContent(
                 },
                 onDrop = {
                     dragging = false
-                    onReorder(podcasts.map { it.podcast.id })
-                    onReorder(books.map { it.podcast.id })
+                    onReorder(dragPodcasts.map { it.podcast.id })
+                    onReorder(dragBooks.map { it.podcast.id })
                 },
             )
         }
@@ -121,7 +128,7 @@ fun LibraryContent(
             if (state.failing.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "refresh-errors") { RefreshErrors(state.failing) }
             }
-            if (state.loaded && podcasts.isEmpty() && books.isEmpty()) {
+            if (state.loaded && state.items.isEmpty() && state.books.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                     Column(Modifier.padding(top = 96.dp)) {
                         EmptyState(
@@ -134,13 +141,13 @@ fun LibraryContent(
                     }
                 }
             }
-            tiles(podcasts, reorder, canReorder, big, state.badges, onOpenPodcast) { dragging = true }
+            tiles(podcasts, reorder, canReorder, big, state.badges, onOpenPodcast, startDrag)
             // design/AUDIOBOOKS.md: own section below the podcasts, hidden while there are no audiobooks
             if (books.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "audiobooks-title") {
                     SectionTitle("Audiobooks", Modifier.bleed(16.dp).padding(top = 8.dp))
                 }
-                tiles(books, reorder, canReorder, big, state.badges, onOpenPodcast) { dragging = true }
+                tiles(books, reorder, canReorder, big, state.badges, onOpenPodcast, startDrag)
             }
         }
     }

@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,8 +49,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * `.art`: square cover art. Shows the image from [imageUrl] when available; underneath (and as the fallback)
- * a gradient from the artwork hue with the title in heavy upper-case letters, exactly like the prototype.
+ * `.art`: square cover art. Shows the image from [imageUrl] when available. Without an image (no URL, or it failed to
+ * load) it is a gradient from the artwork hue with the title in heavy upper-case letters, exactly like the prototype.
+ * While an image is still loading (e.g. from the disk cache after an app start) the tile stays a plain surface, so
+ * the title card doesn't flash up before the cover.
  */
 @Composable
 fun Artwork(
@@ -58,11 +64,18 @@ fun Artwork(
     titleSize: TextUnit = 15.sp,
     showTitle: Boolean = true,
 ) {
+    var failed by remember(imageUrl) { mutableStateOf(false) }
+    val fallback = imageUrl == null || failed
+    val loadingColor = PodstashTheme.colors.surface
     BoxWithConstraints(
         modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(cornerRadius))
             .drawBehind {
+                if (!fallback) {
+                    drawRect(loadingColor)
+                    return@drawBehind
+                }
                 // linear-gradient(140deg, hsl(h 65% 48%), hsl(h+35 70% 22%))
                 val rad = Math.toRadians(140.0)
                 val dx = sin(rad).toFloat()
@@ -79,7 +92,7 @@ fun Artwork(
             },
         contentAlignment = Alignment.BottomStart,
     ) {
-        if (showTitle) {
+        if (showTitle && fallback) {
             PsText(
                 text = title,
                 uppercase = true,
@@ -104,6 +117,7 @@ fun Artwork(
                 model = imageUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = { failed = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }
