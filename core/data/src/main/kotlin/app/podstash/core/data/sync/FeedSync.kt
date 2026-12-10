@@ -16,6 +16,8 @@ import app.podstash.core.feed.ParsedEpisode
 import app.podstash.core.feed.ParsedFeed
 import app.podstash.core.model.AutoQueue
 import app.podstash.core.model.DownloadState
+import app.podstash.core.model.EpisodeGroup
+import app.podstash.core.model.EpisodeSort
 import app.podstash.core.model.ImportCutoff
 import app.podstash.core.model.PlayState
 import app.podstash.core.model.SettingsPrecedence
@@ -86,6 +88,8 @@ class FeedSync
         suspend fun subscribe(
             feedUrl: String,
             cutoff: ImportCutoff? = null,
+            sort: EpisodeSort = EpisodeSort.NEWEST,
+            group: EpisodeGroup = EpisodeGroup.NONE,
         ): SubscribeResult {
             val url = feedUrl.trim()
             val id = StableIds.podcastId(url)
@@ -107,6 +111,8 @@ class FeedSync
                     sortIndex = db.podcastDao().nextSortIndex(),
                     cutoffDate = (cutoff as? ImportCutoff.ByDate)?.date?.toString(),
                     cutoffTitle = (cutoff as? ImportCutoff.ByTitle)?.title,
+                    episodeSort = sort,
+                    episodeGroup = group,
                 ).withFeed(fetched.feed, fetched.etag, fetched.lastModified, now)
             val rows = fetched.feed.episodes.map { it.toEntity(url, id, now) }.distinctBy { it.id }
             val played = cutoff?.episodesToMarkPlayed(rows.map { it.toModel() }, clock.zone) ?: emptySet()
@@ -216,7 +222,13 @@ class FeedSync
                     entries.map { e ->
                         async {
                             gate.withPermit {
-                                val r = subscribe(e.feedUrl, ImportCutoff.fromOpml(e.playedThrough, e.playedThroughTitle))
+                                val r =
+                                    subscribe(
+                                        e.feedUrl,
+                                        ImportCutoff.fromOpml(e.playedThrough, e.playedThroughTitle),
+                                        enumOrNull<EpisodeSort>(e.episodeSort) ?: EpisodeSort.NEWEST,
+                                        enumOrNull<EpisodeGroup>(e.episodeGroup) ?: EpisodeGroup.NONE,
+                                    )
                                 synchronized(this@FeedSync) { onProgress(++done, entries.size) }
                                 e to r
                             }
@@ -240,11 +252,17 @@ class FeedSync
                         db.episodeDao().forPodcast(p.id).filter {
                             it.playState == PlayState.PLAYED
                         }.maxByOrNull { it.publishedAt }
-                    if (newestPlayed != null) {
-                        OpmlEntry(p.title, p.feedUrl, p.websiteUrl, playedThroughTitle = newestPlayed.title)
-                    } else {
-                        OpmlEntry(p.title, p.feedUrl, p.websiteUrl, playedThrough = p.cutoffDate, playedThroughTitle = p.cutoffTitle)
-                    }
+                    val entry =
+                        if (newestPlayed != null) {
+                            OpmlEntry(p.title, p.feedUrl, p.websiteUrl, playedThroughTitle = newestPlayed.title)
+                        } else {
+                            OpmlEntry(p.title, p.feedUrl, p.websiteUrl, playedThrough = p.cutoffDate, playedThroughTitle = p.cutoffTitle)
+                        }
+                    // only non-default choices, so a plain export stays plain
+                    entry.copy(
+                        episodeSort = p.episodeSort.takeIf { it != EpisodeSort.NEWEST }?.name,
+                        episodeGroup = p.episodeGroup.takeIf { it != EpisodeGroup.NONE }?.name,
+                    )
                 }
             val t = db.statsDao().sessionTotals()
             val imported = db.statsDao().imported()
@@ -329,3 +347,6 @@ class FeedSync
             val RELEASE_WINDOW: Duration = Duration.ofDays(7)
         }
     }
+
+private inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? =
+    name?.trim()?.uppercase()?.let { n -> enumValues<T>().firstOrNull { it.name == n } }

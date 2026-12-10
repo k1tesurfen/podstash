@@ -8,7 +8,8 @@ import java.io.StringWriter
 
 /**
  * OPML import/export (ARCHITECTURE.md §4.6), including the podstash extension attributes
- * `podstash:playedThrough` and `podstash:playedThroughTitle` (namespace [NAMESPACE]).
+ * `podstash:playedThrough`, `podstash:playedThroughTitle`, `podstash:episodeSort` and `podstash:episodeGroup`
+ * (namespace [NAMESPACE]).
  */
 object Opml {
     const val NAMESPACE = "https://podstash.app/ns/1.0"
@@ -74,6 +75,8 @@ object Opml {
             websiteUrl = attrs["htmlUrl"],
             playedThrough = local("playedThrough"),
             playedThroughTitle = local("playedThroughTitle"),
+            episodeSort = local("episodeSort"),
+            episodeGroup = local("episodeGroup"),
         )
     }
 
@@ -111,6 +114,8 @@ object Opml {
             e.websiteUrl?.let { s.attribute(null, "htmlUrl", it) }
             e.playedThrough?.let { s.attribute(NAMESPACE, "playedThrough", it) }
             e.playedThroughTitle?.let { s.attribute(NAMESPACE, "playedThroughTitle", it) }
+            e.episodeSort?.let { s.attribute(NAMESPACE, "episodeSort", it) }
+            e.episodeGroup?.let { s.attribute(NAMESPACE, "episodeGroup", it) }
             s.endTag(null, "outline")
         }
         s.endTag(null, "body").endTag(null, "opml")

@@ -27,3 +27,9 @@ enum class LibraryLayout { LARGE, SMALL }
 enum class SkipSegmentKind { AD, INTRO, OUTRO, OTHER }
 
 enum class SkipSegmentSource { SERVER, FEED, MANUAL }
+
+/** Episode order on a podcast page, remembered per podcast (podcast page ⋮ → Sort episodes). */
+enum class EpisodeSort { NEWEST, OLDEST, TITLE_AZ, TITLE_ZA, SHORTEST, LONGEST }
+
+/** Sections on a podcast page, remembered per podcast (podcast page ⋮ → Group episodes). */
+enum class EpisodeGroup { NONE, DOWNLOADED, UNPLAYED }

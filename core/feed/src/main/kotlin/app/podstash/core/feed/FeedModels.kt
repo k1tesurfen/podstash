@@ -37,6 +37,9 @@ data class OpmlEntry(
     val playedThrough: String? = null,
     /** `podstash:playedThroughTitle`. */
     val playedThroughTitle: String? = null,
+    /** `podstash:episodeSort` / `podstash:episodeGroup`: podcast page order, enum names (e.g. "OLDEST"). */
+    val episodeSort: String? = null,
+    val episodeGroup: String? = null,
 )
 
 class FeedParseException(

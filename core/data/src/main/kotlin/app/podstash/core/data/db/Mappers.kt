@@ -42,6 +42,8 @@ fun PodcastEntity.toModel() =
         series = series,
         seriesNumber = seriesNumber,
         year = year,
+        episodeSort = episodeSort,
+        episodeGroup = episodeGroup,
     )
 
 /** Applies the user-editable fields of [p] onto this row, keeping feed bookkeeping (etag, …). */
@@ -61,6 +63,8 @@ fun PodcastEntity.withSettingsFrom(
     skipForwardSec = p.overrides.skipForwardSec,
     autoDownload = p.overrides.autoDownload,
     artHue = p.artHue ?: artHue,
+    episodeSort = p.episodeSort,
+    episodeGroup = p.episodeGroup,
     // a feed would overwrite these on the next refresh; books have no feed, so their names are editable in the app
     title = if (kind == app.podstash.core.model.PodcastKind.AUDIOBOOK) p.title.trim().ifEmpty { title } else title,
     author = if (kind == app.podstash.core.model.PodcastKind.AUDIOBOOK) p.author.trim() else author,

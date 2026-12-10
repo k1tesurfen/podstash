@@ -30,6 +30,9 @@ data class Podcast(
     val series: String? = null,
     val seriesNumber: Double? = null,
     val year: Int? = null,
+    /** Podcast page ⋮ menu, remembered per podcast (schema v4). */
+    val episodeSort: EpisodeSort = EpisodeSort.NEWEST,
+    val episodeGroup: EpisodeGroup = EpisodeGroup.NONE,
 ) {
     val isAudiobook: Boolean get() = kind == PodcastKind.AUDIOBOOK
 }

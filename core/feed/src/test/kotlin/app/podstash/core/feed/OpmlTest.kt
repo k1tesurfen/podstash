@@ -48,10 +48,12 @@ class OpmlTest {
                     playedThrough = "2026-11-30",
                 ),
                 OpmlEntry("Other", "https://e.com/feed?x=1&y=2", playedThroughTitle = "Ep \"1\""),
+                OpmlEntry("Old show", "https://e.com/old", episodeSort = "OLDEST", episodeGroup = "UNPLAYED"),
             )
         val xml = Opml.write(original)
         assertThat(xml).contains("xmlns:podstash=\"https://podstash.app/ns/1.0\"")
         assertThat(xml).contains("podstash:playedThrough=\"2026-11-30\"")
+        assertThat(xml).contains("podstash:episodeSort=\"OLDEST\"")
         assertThat(Opml.parse(xml.byteInputStream())).isEqualTo(original)
     }
 

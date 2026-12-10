@@ -26,7 +26,7 @@ class MigrationTest {
     @get:Rule
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), PodstashDatabase::class.java)
 
-    private val currentVersion = 3
+    private val currentVersion = 4
 
     @Test fun `exported schema exists for the current version`() {
         assertThat(File("schemas/${PodstashDatabase::class.java.name}/$currentVersion.json").exists()).isTrue()
@@ -133,6 +133,31 @@ class MigrationTest {
         db.query("SELECT listenedMs FROM imported_stats").use { c ->
             assertThat(c.moveToFirst()).isTrue()
             assertThat(c.getLong(0)).isEqualTo(25_000_000_000)
+        }
+        db.close()
+    }
+
+    /** v3 podcasts get the default order (newest first, not grouped); books and settings stay as they were. */
+    @Test fun `v3 podcasts migrate to v4 with the default episode order`() {
+        helper.createDatabase(name, 3).apply {
+            execSQL(
+                "INSERT INTO podcast (id, feedUrl, title, author, description, autoQueueMode, introSkipMs, outroSkipMs, sortIndex, " +
+                    "subscribedAt, updatedAt, speed, kind, narrator) VALUES " +
+                    "('p1', 'https://e.com/f', 'Show', 'Host', 'd', 'TOP', 15000, 0, 3, 1, 2, 1.3, 'PODCAST', ''), " +
+                    "('b1', 'podstash-audiobook:b1', 'Book', 'Author', '', 'OFF', 0, 0, 4, 1, 2, NULL, 'AUDIOBOOK', 'Reader')",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 4, true, *PodstashDatabase.MIGRATIONS)
+        db.query("SELECT id, episodeSort, episodeGroup, speed, kind FROM podcast ORDER BY id DESC").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getString(0)).isEqualTo("p1")
+            assertThat(c.getString(1)).isEqualTo("NEWEST")
+            assertThat(c.getString(2)).isEqualTo("NONE")
+            assertThat(c.getFloat(3)).isEqualTo(1.3f)
+            assertThat(c.moveToNext()).isTrue()
+            assertThat(c.getString(4)).isEqualTo("AUDIOBOOK")
+            assertThat(c.getString(1)).isEqualTo("NEWEST")
         }
         db.close()
     }

@@ -7,6 +7,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.podstash.core.model.AutoQueueMode
 import app.podstash.core.model.DownloadState
+import app.podstash.core.model.EpisodeGroup
+import app.podstash.core.model.EpisodeSort
 import app.podstash.core.model.PlayState
 import app.podstash.core.model.PodcastKind
 import app.podstash.core.model.SkipSegmentKind
@@ -56,6 +58,9 @@ data class PodcastEntity(
     val series: String? = null,
     val seriesNumber: Double? = null,
     val year: Int? = null,
+    // schema v4: podcast page ⋮ → Sort / Group episodes
+    @ColumnInfo(defaultValue = "NEWEST") val episodeSort: EpisodeSort = EpisodeSort.NEWEST,
+    @ColumnInfo(defaultValue = "NONE") val episodeGroup: EpisodeGroup = EpisodeGroup.NONE,
 )
 
 @Entity(
